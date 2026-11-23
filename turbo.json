@@ -1,44 +1,81 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
-  "globalDependencies": [
-    "pnpm-workspace.yaml",
-    "tsconfig.json"
-  ],
-  "globalPassThroughEnv": [
-    "STELLAR_NETWORK",
-    "NEXT_PUBLIC_STELLAR_NETWORK",
-    "SKIP_ENV_VALIDATION"
-  ],
+  "globalDependencies": ["pnpm-workspace.yaml", "tsconfig.json"],
+  "globalPassThroughEnv": ["STELLAR_NETWORK", "NEXT_PUBLIC_STELLAR_NETWORK", "SKIP_ENV_VALIDATION"],
   "tasks": {
     "build": {
-      "dependsOn": [
-        "^build"
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "passThroughEnv": [
+        "APPLE_SIGN_IN_AUDIENCE",
+        "ARTIST_APP_ORIGINS",
+        "AUTH_COOKIE_DOMAIN",
+        "AWS_ACCESS_KEY",
+        "AWS_BUCKET_NAME",
+        "AWS_BUCKET_REGION",
+        "AWS_SECRET_ACCESS_KEY",
+        "CHAIN_ACCOUNT_KEY",
+        "DATABASE_POOL_MAX",
+        "DATABASE_URL",
+        "DOMAIN_HOST",
+        "ESCROW_CONTRACT",
+        "FACEBOOK_APP_ID",
+        "FACEBOOK_APP_SECRET",
+        "FACEBOOK_GRAPH_VERSION",
+        "FACEBOOK_REDIRECT_URI",
+        "FACEBOOK_WEBHOOK_VERIFY_TOKEN",
+        "FIREBASE_ADMIN_CLIENT_EMAIL",
+        "FIREBASE_ADMIN_PRIVATE_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_CLOUD_PROJECT",
+        "GOOGLE_MAP_API_KEY",
+        "GOOGLE_VISION_CREDENTIALS",
+        "ISSUER_HOME_DOMAIN",
+        "LASTFM_API_KEY",
+        "LASTFM_SHARED_SECRET",
+        "LIVE_TICKET_SECRET",
+        "LIVE_WS_URL",
+        "MAIL_FROM",
+        "MOTHER_SECRET",
+        "NEXT_AWS_ACCESS_KEY",
+        "NEXT_AWS_BUCKET_NAME",
+        "NEXT_AWS_BUCKET_REGION",
+        "NEXT_AWS_SECRET_ACCESS_KEY",
+        "NEXTAUTH_SECRET",
+        "NEXTAUTH_URL",
+        "NFT_CONTRACT",
+        "OPENAI_AGENT_MODEL",
+        "OPENAI_API_KEY",
+        "OPENAI_IMAGE_MODEL",
+        "OPENAI_TEXT_MODEL",
+        "PLATFORM_TREASURY",
+        "RUBY_ACCOUNTS_SECRET",
+        "SMTP_HOST",
+        "SMTP_PASS",
+        "SMTP_PORT",
+        "SMTP_USER",
+        "SOCIAL_TOKEN_ENC_KEY",
+        "SQUARE_ACCESS_TOKEN",
+        "SQUARE_ENVIRONMENT",
+        "TREASURY_SECRET",
+        "VERCEL",
+        "VERCEL_PROJECT_ID",
+        "VERCEL_TEAM_ID",
+        "VERCEL_TOKEN"
       ],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        ".env*"
-      ],
-      "outputs": [
-        ".next/**",
-        "!.next/cache/**",
-        "dist/**"
-      ]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "dev": {
       "cache": false,
       "persistent": true
     },
     "typecheck": {
-      "dependsOn": [
-        "^typecheck"
-      ],
+      "dependsOn": ["^typecheck"],
       "outputs": []
     },
     "lint": {
-      "dependsOn": [
-        "^lint"
-      ],
+      "dependsOn": ["^lint"],
       "outputs": []
     },
     "test": {

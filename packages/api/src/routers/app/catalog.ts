@@ -19,7 +19,7 @@ const SORTS = {
 } satisfies Record<string, Prisma.ItemOrderByWithRelationInput[]>;
 
 export const catalogRouter = createRouter({
-  /** The home page in one request: hero picks, trending, new music, top artists, live bounties. */
+  /** The home page in one request: hero picks, trending, new music, top artists, live bounties. The same for every viewer (the app caches it). */
   home: publicProcedure.query(async ({ ctx }) => {
     const forSale = {
       ...listedItemWhere,
@@ -33,7 +33,8 @@ export const catalogRouter = createRouter({
         select: { ...itemCardSelect, description: true },
       }),
       // Songs played in the last 7 days; `music.browse` with the same input continues it.
-      browseSongs(ctx, ctx.session?.user.id ?? null, {
+      // No viewer: Home is the same for everyone, so the app can cache it (apps/app/src/server/home.ts).
+      browseSongs(ctx, null, {
         sort: "trending",
         show: "all",
         playedThisWeek: true,

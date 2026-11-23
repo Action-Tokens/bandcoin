@@ -1284,9 +1284,10 @@ body {
 
 /* Screens with the tab bar: content runs underneath it (no reserved strip of page background behind
    the bar), so each screen's outer scroll pane ends with a spacer the bar's height, letting its last
-   row scroll clear of it. The bar is a 64px row plus its bottom padding. Nested panes don't get one. */
+   row scroll clear of it. The bar (BottomTabBar, the shared phone bar's look) is 6px top padding, a
+   48px row and its bottom padding. Nested panes don't get one. */
 .ar-tabbed {
-  --ar-tabbar-space: calc(64px + max(12px, var(--ar-safe-bottom)));
+  --ar-tabbar-space: calc(54px + max(6px, var(--ar-safe-bottom)));
 }
 .ar-tabbed .ar-scroll:not(.ar-scroll .ar-scroll)::after {
   content: "";

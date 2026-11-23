@@ -143,6 +143,20 @@
   --side-chip: #3d3f2e;
 }
 
+/* The phone tab bar (every app, AR included): the brand-yellow block with dark ink in both
+   themes. Comes after .side-scope so it wins on an element that has both. */
+.tab-scope,
+:root[data-theme="light"] .tab-scope {
+  --side: var(--bc-primary);
+  --side-ink: var(--bc-primary-ink);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .tab-scope {
+    --side: var(--bc-primary);
+    --side-ink: var(--bc-primary-ink);
+  }
+}
+
 /* The floating sidebar takes no width; pages pad themselves by --side-w
    (0 on phones, the rail, or the open card on wide screens). Registered so it can
    animate: folding or opening the sidebar slides the card, the page padding and the

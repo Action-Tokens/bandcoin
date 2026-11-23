@@ -6,7 +6,7 @@ import { cn } from "../lib/cn";
  * It hops and pings for about a second every ~5.5s so it gets noticed, and stays still for people
  * who prefer reduced motion. Opens the AR app in the same tab.
  *
- * Render it inside a `side-scope` bar: it takes the sidebar colours.
+ * Render it inside a `tab-scope` bar: it takes the bar's colours.
  */
 export function ArTabButton({ href, className }: { href: string; className?: string }) {
   return (

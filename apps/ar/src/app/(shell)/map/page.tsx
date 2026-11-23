@@ -2,7 +2,7 @@
 
 import { keepPreviousData } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarDays, Trophy } from "lucide-react";
+import { CalendarDays, ShoppingBag } from "lucide-react";
 import { useQueryParams, useRouter } from "~/lib/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -399,7 +399,7 @@ export default function MapScreen() {
 
         {/* ── Top HUD ──────────────────────────────────────────────────
             The All / Following filter leads the row, then search, the bell, and the profile
-            capsule (balance and avatar) on the right with Events and Bounty under it. With no
+            capsule (balance and avatar) on the right with Events and Marketplace under it. With no
             fix the location gate covers the map, so there is no GPS pill. Map layers are in
             the Layers button on the right-hand rail. */}
         <div
@@ -422,7 +422,7 @@ export default function MapScreen() {
           <div className="relative">
             {/* Balance and avatar in one capsule (signed in), opening the profile. */}
             <ProfileButton balance className="pointer-events-auto" />
-            {/* Events, then Bounty, under it: icon and name on one line. */}
+            {/* Events, then Marketplace, under it: icon and name on one line. */}
             <div className="pointer-events-auto absolute top-[calc(100%+8px)] right-0 flex flex-col items-end gap-1.5">
               <HudShortcut
                 icon={CalendarDays}
@@ -430,9 +430,9 @@ export default function MapScreen() {
                 onClick={() => void router.push("/events")}
               />
               <HudShortcut
-                icon={Trophy}
-                label="Bounty"
-                onClick={() => void router.push("/bounty")}
+                icon={ShoppingBag}
+                label="Market"
+                onClick={() => void router.push("/marketplace")}
               />
             </div>
           </div>

@@ -7,8 +7,8 @@ vi.mock("~/lib/navigation", () => ({ useRouter: () => ({ pathname: "/" }) }));
 import { LEFT, RIGHT } from "./BottomTabBar";
 
 describe("the AR tab bar", () => {
-  it("has Marketplace in place of Bounty, two tabs each side", () => {
+  it("has Bounty in place of Marketplace, two tabs each side", () => {
     expect(LEFT.map((t) => t.href)).toEqual(["/map", "/collection"]);
-    expect(RIGHT.map((t) => t.href)).toEqual(["/marketplace", "/artists"]);
+    expect(RIGHT.map((t) => t.href)).toEqual(["/bounty", "/artists"]);
   });
 });

@@ -18,8 +18,8 @@ const tab =
 
 /**
  * The phone's bottom bar, the same on every app: flush with the bottom and both sides, rounded on top
- * only, in the sidebar's colours, two tabs, the raised AR key, two tabs. The active tab gets an ink
- * capsule that glides to it (one translated indicator over four equal slots; the AR key's slot is a
+ * only, brand yellow with dark ink in both themes (`tab-scope`), two tabs, the raised AR key, two
+ * tabs. The active tab gets an ink capsule that glides to it (one translated indicator over four equal slots; the AR key's slot is a
  * fifth). Hidden from `sm` up, where the sidebar takes over. Pages pad their bottom with
  * `--phone-bar-space`.
  */
@@ -56,7 +56,7 @@ export function PhoneTabBar({
     <nav
       aria-label="Tabs"
       className={cn(
-        "side-scope bg-side text-side-ink fixed inset-x-0 bottom-0 z-40 rounded-t-[1.5rem] px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-10px_28px_-14px_hsl(0_0%_0%/0.55)] sm:hidden",
+        "tab-scope bg-side text-side-ink fixed inset-x-0 bottom-0 z-40 rounded-t-[1.5rem] px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-10px_28px_-14px_hsl(0_0%_0%/0.55)] sm:hidden",
         className,
       )}
     >

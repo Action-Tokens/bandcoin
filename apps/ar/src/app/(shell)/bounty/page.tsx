@@ -1,19 +1,20 @@
 "use client";
 
 import { keepPreviousData } from "@tanstack/react-query";
-import { Crown, FileText, Search, Users, Wallet, X } from "lucide-react";
+import { Search, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { cn } from "@bandcoin/ui/lib/cn";
 
+import { ActivityDrawer } from "~/components/bounty/ActivityDrawer";
 import { BountyCard, BountyCardSkeleton } from "~/components/bounty/BountyCard";
 import { PrizeIcon } from "~/components/bounty/PrizeIcon";
 import { AppShell, ScreenHeader } from "~/components/shell/AppShell";
 import { ArButton } from "~/components/ui/ArButton";
 import { Chip } from "~/components/ui/Badges";
 import { SegmentedTabs } from "~/components/ui/SegmentedTabs";
-import { formatAmount, nameOf, timeAgo } from "~/lib/ar/bounty";
+import { formatAmount } from "~/lib/ar/bounty";
 import { useAuth } from "~/lib/ar/store";
 import { useDragScroll } from "~/lib/ar/useDragScroll";
 import { api } from "~/trpc/react";
@@ -26,18 +27,12 @@ const SORTS: { id: Sort; label: string }[] = [
   { id: "prize", label: "Highest prize" },
 ];
 
-const ACTIVITY = {
-  join: { icon: Users, verb: "joined" },
-  submit: { icon: FileText, verb: "sent a report to" },
-  win: { icon: Crown, verb: "won" },
-} as const;
-
 /**
  * ── /bounty ────────────────────────────────────────────────────────────────
  *
  * Tasks artists are paying for, with the old Bandcoin's browse: All, Not
- * joined and Joined, search, newest or biggest prize, the top bounties and
- * who's been doing what lately.
+ * joined and Joined, search, newest or biggest prize, the top bounties, and
+ * who's been doing what lately in a side panel behind the Activity tab.
  *
  * Browsable signed out, like everything else; joining is what asks for a
  * wallet.
@@ -75,7 +70,7 @@ export default function BountyScreen() {
 
   return (
     <AppShell>
-      <div className="flex h-full flex-col">
+      <div className="relative flex h-full flex-col">
         <ScreenHeader eyebrow="Earn from artists" title="Bounty" />
 
         <div className="ar-scroll flex-1 pb-6">
@@ -239,46 +234,10 @@ export default function BountyScreen() {
               </div>
             </>
           )}
-
-          {/* ── Recent activity ────────────────────────────────────── */}
-          {browsing && (recent.data?.length ?? 0) > 0 && (
-            <section className="mt-6 px-5">
-              <h2 className="font-hud text-ar-faint mb-2.5 text-[9.5px] font-semibold tracking-[0.24em] uppercase">
-                Recent activity
-              </h2>
-              <ul className="ar-bevel divide-ar-line rounded-ar divide-y">
-                {recent.data?.map((event) => {
-                  const { icon: Icon, verb } = ACTIVITY[event.type];
-                  return (
-                    <li key={event.id}>
-                      <Link
-                        href={`/bounty/${event.bounty.id}`}
-                        className="flex items-center gap-3 px-3.5 py-2.5"
-                      >
-                        <span
-                          className={
-                            event.type === "win"
-                              ? "border-rarity-legendary/50 bg-rarity-legendary/15 text-rarity-legendary flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border"
-                              : "border-ar-line text-ar-dim flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border bg-white/[0.04]"
-                          }
-                        >
-                          <Icon size={13} strokeWidth={2.3} />
-                        </span>
-                        <span className="text-ar-dim min-w-0 flex-1 text-[12px] leading-snug">
-                          <b className="text-ar-text font-semibold">{nameOf(event.user)}</b> {verb}{" "}
-                          <span className="text-ar-text">{event.bounty.title}</span>
-                        </span>
-                        <span className="font-hud text-ar-faint shrink-0 text-[10px] font-semibold">
-                          {timeAgo(event.at)}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
         </div>
+
+        {/* Recent activity: a tab on the right edge that opens a side panel. */}
+        {recent.data && <ActivityDrawer events={recent.data} />}
       </div>
     </AppShell>
   );

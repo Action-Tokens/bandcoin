@@ -200,6 +200,15 @@ function Ideas({
         </TallText>
         <p className="marker text-primary-text -rotate-1 text-lg">*{note}*</p>
       </div>
+      <IdeaList ideas={ideas} onPick={onPick} />
+    </div>
+  );
+}
+
+/** "Try one of these": prompts to start from, on an empty tool page and an empty home page. */
+export function IdeaList({ ideas, onPick }: { ideas: string[]; onPick: (idea: string) => void }) {
+  return (
+    <div className="grid gap-3">
       <p className="marker text-fg-muted text-center text-lg">*try one of these*</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {ideas.map((idea) => (

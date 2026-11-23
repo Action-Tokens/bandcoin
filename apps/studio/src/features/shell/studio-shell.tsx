@@ -1,6 +1,6 @@
 "use client";
 
-import { Coins, Mic2, Plus, Store } from "lucide-react";
+import { Coins, Loader2, Mic2, Plus, Store } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
@@ -20,6 +20,7 @@ import {
 import { SiteBackdrop } from "@bandcoin/ui/patterns/site-backdrop";
 import { useConnectWalletDialogStore } from "@bandcoin/wallet";
 
+import { timeAgo } from "~/lib/format";
 import { api } from "~/trpc/react";
 
 import { APP_URL, AR_URL, ARTIST_URL, isActive, NAV_GROUPS, PHONE_TABS, TOOL_PAGES } from "./nav";
@@ -170,29 +171,66 @@ export function StudioShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Your last few creations under the links, each opening its tool at that result. */
+/**
+ * Your last few creations under the links, each opening its tool at that
+ * result: a picture of it (or its tool's icon), what you asked for, and when.
+ */
 function Recent() {
   const recent = api.generate.library.useQuery({}, { staleTime: 10_000 });
-  const items = recent.data?.items.slice(0, 8) ?? [];
+  const items = recent.data?.items.slice(0, 5) ?? [];
   if (items.length === 0) return null;
   return (
-    <div>
-      <p className="marker mb-1 -rotate-2 text-sm">*recent*</p>
-      <ul className="grid gap-0.5">
+    <div className="grid gap-1.5">
+      <div className="flex items-baseline justify-between gap-2 pr-2">
+        <p className="marker -rotate-2 text-sm">*recent*</p>
+        <Link
+          href="/library"
+          className="text-[11px] font-bold tracking-wide uppercase opacity-60 hover:opacity-100"
+        >
+          See all
+        </Link>
+      </div>
+      <ul className="grid gap-1">
         {items.map((item) => {
           const page = TOOL_PAGES[item.type];
+          const picture =
+            item.status === "SUCCEEDED" && item.outputs[0]?.type === "image"
+              ? item.outputs[0].url
+              : null;
+          const working = item.status === "QUEUED" || item.status === "RUNNING";
           return (
             <li key={item.id}>
               <Link
                 href={`${page.href}#run-${item.id}`}
                 title={item.prompt}
                 className={cn(
-                  "hover:bg-side-ink/10 flex items-center gap-2 rounded-lg px-1.5 py-1 text-[13px] font-semibold transition-colors",
+                  "hover:bg-side-ink/10 -mx-1.5 flex items-center gap-2.5 rounded-xl py-1.5 pr-3 pl-1.5 transition-colors",
                   item.status === "FAILED" && "opacity-60",
                 )}
               >
-                <page.icon className="size-3.5 shrink-0 opacity-70" />
-                <span className="truncate">{item.prompt}</span>
+                <span className="bg-side-ink/10 grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg">
+                  {picture ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a 32 px thumbnail from storage
+                    <img src={picture} alt="" loading="lazy" className="size-full object-cover" />
+                  ) : working ? (
+                    <Loader2 className="size-4 animate-spin opacity-70" />
+                  ) : (
+                    <page.icon className="size-4 opacity-70" />
+                  )}
+                </span>
+                <span className="grid min-w-0 flex-1 leading-tight">
+                  <span className="truncate text-[13px] font-semibold first-letter:uppercase">
+                    {item.prompt}
+                  </span>
+                  <span className="truncate text-[11px] opacity-55">
+                    {page.label} ·{" "}
+                    {item.status === "FAILED"
+                      ? "didn't work"
+                      : working
+                        ? "making it…"
+                        : timeAgo(item.createdAt)}
+                  </span>
+                </span>
               </Link>
             </li>
           );

@@ -20,7 +20,16 @@ import { ACCEPT } from "./audio-files";
 import type { Mixer } from "./use-mixer";
 
 /** Upload or drop audio files from your device; each becomes a track. */
-export function UploadZone({ mixer, large = false }: { mixer: Mixer; large?: boolean }) {
+export function UploadZone({
+  mixer,
+  large = false,
+  onPicked,
+}: {
+  mixer: Mixer;
+  large?: boolean;
+  /** Called once files are handed over (the panel closes so the loading tracks show). */
+  onPicked?: () => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   return (
@@ -33,8 +42,11 @@ export function UploadZone({ mixer, large = false }: { mixer: Mixer; large?: boo
         hidden
         aria-label="Audio files"
         onChange={(event) => {
-          mixer.uploadFiles([...(event.target.files ?? [])]);
+          const files = [...(event.target.files ?? [])];
           event.target.value = "";
+          if (files.length === 0) return;
+          mixer.uploadFiles(files);
+          onPicked?.();
         }}
       />
       <button
@@ -50,9 +62,10 @@ export function UploadZone({ mixer, large = false }: { mixer: Mixer; large?: boo
           event.stopPropagation();
           setOver(false);
           mixer.uploadFiles([...event.dataTransfer.files]);
+          onPicked?.();
         }}
         className={cn(
-          "bg-surface/80 hover:border-fg/40 grid w-full content-center justify-items-center gap-2 rounded-[1.6rem] border-2 border-dashed px-4 text-center transition-colors",
+          "bg-surface/80 hover:border-fg/40 grid w-full grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-2 rounded-[1.6rem] border-2 border-dashed px-4 text-center transition-colors",
           large ? "min-h-56 py-8" : "py-6",
           over && "border-primary bg-primary-soft",
         )}
@@ -96,7 +109,7 @@ export function LyriaList({ mixer, onAdded }: { mixer: Mixer; onAdded?: () => vo
       </p>
     );
   return (
-    <ul className="grid gap-1">
+    <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
       {ready.map((run) => (
         <li key={run.id}>
           <button
@@ -137,9 +150,9 @@ export function AddAudioPanel({
           <SheetTitle>Add audio</SheetTitle>
           <SheetDescription>Each file or song becomes a new track.</SheetDescription>
         </SheetHeader>
-        <div className="grid gap-6 px-4 pb-6">
-          <UploadZone mixer={mixer} />
-          <section className="grid gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-6">
+          <UploadZone mixer={mixer} onPicked={() => onOpenChange(false)} />
+          <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
             <h3 className="marker text-primary-text text-base">*your lyria music*</h3>
             <LyriaList mixer={mixer} onAdded={() => onOpenChange(false)} />
           </section>

@@ -27,7 +27,6 @@ export function EqPopover({
   /** The smaller button used on a track */
   small?: boolean;
 }) {
-  const value = eq ?? FLAT_EQ;
   const flat = isFlat(eq);
   return (
     <Popover>
@@ -47,43 +46,68 @@ export function EqPopover({
         EQ
       </PopoverTrigger>
       <PopoverContent align="end" className="grid w-64 gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="eyebrow truncate">{name} EQ</span>
-          <button
-            type="button"
-            disabled={flat}
-            onClick={() => onChange(FLAT_EQ)}
-            className="text-fg-muted hover:text-fg flex items-center gap-1 text-xs font-semibold disabled:opacity-40"
-          >
-            <RotateCcw className="size-3.5" />
-            Reset
-          </button>
-        </div>
-        {EQ_BANDS.map((band) => (
-          <label key={band.key} className="grid gap-1 text-xs">
-            <span className="flex items-baseline justify-between gap-2">
-              <span className="font-semibold">
-                {band.label} <span className="text-fg-faint font-normal">{band.hint}</span>
-              </span>
-              <span className="text-fg-muted tabular-nums">{signed(value[band.key])}</span>
-            </span>
-            <input
-              type="range"
-              aria-label={`${name} ${band.label.toLowerCase()}`}
-              title="Double-click to reset"
-              min={-EQ_RANGE}
-              max={EQ_RANGE}
-              step={0.5}
-              value={value[band.key]}
-              onChange={(event) =>
-                onChange({ ...value, [band.key]: clampEq(Number(event.target.value)) })
-              }
-              onDoubleClick={() => onChange({ ...value, [band.key]: 0 })}
-              className="accent-primary w-full"
-            />
-          </label>
-        ))}
+        <EqBands name={name} eq={eq} onChange={onChange} />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * The three EQ sliders with Reset, on their own: inside the pop-up on wide
+ * screens, and straight in the track and mix drawers on phones.
+ */
+export function EqBands({
+  name,
+  eq,
+  onChange,
+  large = false,
+}: {
+  name: string;
+  eq: MixEq | undefined;
+  onChange: (eq: MixEq) => void;
+  /** Phones: taller sliders, easier to hit */
+  large?: boolean;
+}) {
+  const value = eq ?? FLAT_EQ;
+  const flat = isFlat(eq);
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <span className="eyebrow truncate">{name} EQ</span>
+        <button
+          type="button"
+          disabled={flat}
+          onClick={() => onChange(FLAT_EQ)}
+          className="text-fg-muted hover:text-fg flex items-center gap-1 text-xs font-semibold disabled:opacity-40"
+        >
+          <RotateCcw className="size-3.5" />
+          Reset
+        </button>
+      </div>
+      {EQ_BANDS.map((band) => (
+        <label key={band.key} className="grid gap-1 text-xs">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="font-semibold">
+              {band.label} <span className="text-fg-faint font-normal">{band.hint}</span>
+            </span>
+            <span className="text-fg-muted tabular-nums">{signed(value[band.key])}</span>
+          </span>
+          <input
+            type="range"
+            aria-label={`${name} ${band.label.toLowerCase()}`}
+            title="Double-click to reset"
+            min={-EQ_RANGE}
+            max={EQ_RANGE}
+            step={0.5}
+            value={value[band.key]}
+            onChange={(event) =>
+              onChange({ ...value, [band.key]: clampEq(Number(event.target.value)) })
+            }
+            onDoubleClick={() => onChange({ ...value, [band.key]: 0 })}
+            className={cn("accent-primary w-full", large && "h-8")}
+          />
+        </label>
+      ))}
+    </>
   );
 }

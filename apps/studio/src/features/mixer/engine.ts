@@ -209,7 +209,11 @@ export class MixEngine {
     const ends = Math.max(0, mixLength(heard) - from);
     const timer = window.setTimeout(
       () => {
-        if (this.playing?.sources === sources) onEnd();
+        if (this.playing?.sources !== sources) return;
+        // Stop first, so position() reads null and nothing can move the
+        // playhead back to the end after onEnd resets it.
+        this.stop();
+        onEnd();
       },
       ends * 1000 + 100,
     );

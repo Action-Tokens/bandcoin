@@ -12,6 +12,7 @@ import {
 import { cn } from "@bandcoin/ui/lib/cn";
 
 import { EqPopover } from "./eq-popover";
+import { TrackDrawer, trackMarks } from "./mobile-controls";
 import {
   audible,
   clipEnd,
@@ -28,7 +29,8 @@ import {
 import type { Mixer, Pending } from "./use-mixer";
 import { Waveform } from "./waveform";
 
-const HEADER = 236;
+/** The track-controls column: narrower on phones, so the clips get the room. */
+const HEADER = "var(--track-header)";
 const STAGE: Record<Pending["stage"], string> = {
   Waiting: "Waiting…",
   Unzipping: "Unpacking the zip…",
@@ -67,6 +69,8 @@ function usePeaks(mixer: Mixer, url: string) {
  * on beats when snapping is on; hold Alt to place freely.
  */
 export function Timeline({ mixer, onAdd }: { mixer: Mixer; onAdd: () => void }) {
+  const [openTrack, setOpenTrack] = useState<string | null>(null);
+  const drawerTrack = mixer.project.tracks.find((track) => track.id === openTrack) ?? null;
   const scale = pxPerSecond(mixer.zoom);
   const seconds = Math.max(30, Math.ceil(mixer.length + 15));
   const width = seconds * scale;
@@ -82,11 +86,11 @@ export function Timeline({ mixer, onAdd }: { mixer: Mixer; onAdd: () => void }) 
       : undefined;
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
-      <div className="relative min-h-full" style={{ width: HEADER + width }}>
+    <div className="min-h-0 flex-1 overflow-auto [--track-header:84px] sm:[--track-header:236px]">
+      <div className="relative min-h-full" style={{ width: `calc(${HEADER} + ${width}px)` }}>
         <div className="bg-bg/95 sticky top-0 z-30 flex h-9 border-b">
           <div
-            className="bg-bg/95 text-fg-muted sticky left-0 z-40 flex shrink-0 items-center border-r px-4 text-xs font-semibold"
+            className="bg-bg/95 text-fg-muted sticky left-0 z-40 flex shrink-0 items-center truncate border-r px-3 text-xs font-semibold sm:px-4"
             style={{ width: HEADER }}
           >
             {mixer.project.tracks.length} {mixer.project.tracks.length === 1 ? "track" : "tracks"}
@@ -120,12 +124,13 @@ export function Timeline({ mixer, onAdd }: { mixer: Mixer; onAdd: () => void }) 
         </div>
 
         {mixer.project.tracks.map((track) => (
-          <div key={track.id} className="flex h-24 border-b">
-            <TrackHeader track={track} mixer={mixer} />
+          <div key={track.id} className="flex h-20 border-b sm:h-24">
+            <TrackHeader track={track} mixer={mixer} onOpen={() => setOpenTrack(track.id)} />
             <div
               className="relative"
               style={{ width, ...grid }}
-              onPointerDown={(event) => {
+              // A click, not a press: on a phone a swipe here scrolls, and only a tap moves the playhead.
+              onClick={(event) => {
                 if (event.target !== event.currentTarget) return;
                 const box = event.currentTarget.getBoundingClientRect();
                 mixer.select(null);
@@ -147,9 +152,9 @@ export function Timeline({ mixer, onAdd }: { mixer: Mixer; onAdd: () => void }) 
         ))}
 
         {mixer.pending.map((entry) => (
-          <div key={entry.id} className="flex h-24 border-b" aria-busy>
+          <div key={entry.id} className="flex h-20 border-b sm:h-24" aria-busy>
             <div
-              className="bg-surface sticky left-0 z-20 flex shrink-0 items-center gap-3 border-r px-4"
+              className="bg-surface sticky left-0 z-20 flex shrink-0 items-center gap-3 border-r px-3 sm:px-4"
               style={{ width: HEADER }}
             >
               <Loader2 className="text-primary-text size-5 shrink-0 animate-spin" />
@@ -172,9 +177,10 @@ export function Timeline({ mixer, onAdd }: { mixer: Mixer; onAdd: () => void }) 
             <button
               type="button"
               onClick={onAdd}
+              aria-label="Add audio"
               className="text-fg-muted hover:text-fg hover:border-fg/40 flex h-10 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm font-semibold transition-colors"
             >
-              <Plus className="size-4" /> Add audio
+              <Plus className="size-4" /> <span className="max-sm:sr-only">Add audio</span>
             </button>
           </div>
         </div>
@@ -182,18 +188,60 @@ export function Timeline({ mixer, onAdd }: { mixer: Mixer; onAdd: () => void }) 
         <div
           aria-hidden
           className="bg-primary pointer-events-none absolute top-0 bottom-0 z-[15] w-0.5"
-          style={{ left: HEADER + mixer.time * scale }}
+          style={{ left: `calc(${HEADER} + ${mixer.time * scale}px)` }}
         />
       </div>
+      <TrackDrawer
+        mixer={mixer}
+        track={drawerTrack}
+        onOpenChange={(open) => !open && setOpenTrack(null)}
+      />
     </div>
   );
 }
 
-function TrackHeader({ track, mixer }: { track: MixTrack; mixer: Mixer }) {
+function TrackHeader({
+  track,
+  mixer,
+  onOpen,
+}: {
+  track: MixTrack;
+  mixer: Mixer;
+  /** Phones: open this track's drawer */
+  onOpen: () => void;
+}) {
+  const marks = trackMarks(track);
   return (
     <div className="bg-surface sticky left-0 z-20 flex shrink-0 border-r" style={{ width: HEADER }}>
       <span aria-hidden className="w-1.5 shrink-0" style={{ background: track.color }} />
-      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-center gap-2 px-3">
+      {/* Phones: the name and what's on; a tap opens the track's controls. */}
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`${track.name}: track controls`}
+        className="active:bg-surface-2 grid min-w-0 flex-1 content-center gap-1 px-2 text-left sm:hidden"
+      >
+        <span className="line-clamp-2 text-xs leading-tight font-bold break-words">
+          {track.name}
+        </span>
+        <span className="flex flex-wrap gap-0.5">
+          {marks.length > 0 ? (
+            marks.map((mark) => (
+              <span
+                key={mark}
+                className="bg-primary text-primary-foreground rounded px-1 text-[9px] leading-4 font-black"
+              >
+                {mark}
+              </span>
+            ))
+          ) : (
+            <span className="text-fg-faint text-[10px] tabular-nums">
+              {Math.round(track.volume * 100)}%
+            </span>
+          )}
+        </span>
+      </button>
+      <div className="hidden min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-center gap-2 px-3 sm:grid">
         <div className="flex items-center gap-1">
           <input
             aria-label="Track name"
@@ -306,12 +354,33 @@ function Clip({
 
   function drag(event: ReactPointerEvent, grip: Grip) {
     if (event.button !== 0) return;
+    // A finger on a clip that isn't selected may be scrolling the timeline:
+    // leave the gesture to the browser and select the clip only on a tap.
+    if (event.pointerType === "touch" && !selected) {
+      const target = event.currentTarget as HTMLElement;
+      const tapped = () => {
+        mixer.select({ trackId: track.id, clipId: clip.id });
+        done();
+      };
+      const done = () => {
+        target.removeEventListener("pointerup", tapped);
+        target.removeEventListener("pointercancel", done);
+      };
+      target.addEventListener("pointerup", tapped);
+      // The browser cancels the pointer once it takes the touch for a scroll.
+      target.addEventListener("pointercancel", done);
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     mixer.select({ trackId: track.id, clipId: clip.id });
     const startX = event.clientX;
     const target = event.currentTarget as HTMLElement;
-    target.setPointerCapture(event.pointerId);
+    try {
+      target.setPointerCapture(event.pointerId);
+    } catch {
+      // The pointer is already gone (released mid-gesture); the drag still works without capture.
+    }
     let moved = false;
     const onMove = (move: PointerEvent) => {
       const dx = move.clientX - startX;
@@ -353,7 +422,9 @@ function Clip({
       aria-selected={selected}
       onPointerDown={(event) => drag(event, "move")}
       className={cn(
-        "group absolute top-1.5 bottom-1.5 cursor-grab touch-none overflow-hidden rounded-xl border-2 select-none active:cursor-grabbing",
+        "group absolute top-1.5 bottom-1.5 cursor-grab overflow-hidden rounded-xl border-2 select-none active:cursor-grabbing",
+        // Phones scroll through clips; only the selected one is held for dragging.
+        selected ? "touch-none" : "touch-pan-x touch-pan-y",
         !heard && "opacity-40",
         selected && "outline-fg outline-2 outline-offset-1",
         preview && "z-10 shadow-lg",
@@ -388,7 +459,7 @@ function Clip({
         aria-label="Fade in"
         title="Drag to fade in"
         onPointerDown={(event) => drag(event, "fadeIn")}
-        className="bg-bg border-fg absolute top-0.5 z-10 size-3 cursor-ew-resize rounded-full border-2 opacity-0 transition-opacity group-hover:opacity-100 group-aria-selected:opacity-100"
+        className="bg-bg border-fg absolute top-0.5 z-10 size-3 cursor-ew-resize touch-none rounded-full border-2 opacity-0 transition-opacity group-hover:opacity-100 group-aria-selected:opacity-100 max-sm:size-5"
         style={{ left: Math.max(2, Math.min(px - 14, shown.fadeIn * scale - 6)) }}
       />
       <span
@@ -396,20 +467,20 @@ function Clip({
         aria-label="Fade out"
         title="Drag to fade out"
         onPointerDown={(event) => drag(event, "fadeOut")}
-        className="bg-bg border-fg absolute top-0.5 z-10 size-3 cursor-ew-resize rounded-full border-2 opacity-0 transition-opacity group-hover:opacity-100 group-aria-selected:opacity-100"
+        className="bg-bg border-fg absolute top-0.5 z-10 size-3 cursor-ew-resize touch-none rounded-full border-2 opacity-0 transition-opacity group-hover:opacity-100 group-aria-selected:opacity-100 max-sm:size-5"
         style={{ right: Math.max(2, Math.min(px - 14, shown.fadeOut * scale - 6)) }}
       />
       <span
         role="separator"
         aria-label="Trim the start"
         onPointerDown={(event) => drag(event, "start")}
-        className="absolute inset-y-0 left-0 w-2 cursor-ew-resize hover:bg-white/30"
+        className="absolute inset-y-0 left-0 w-2 cursor-ew-resize touch-none hover:bg-white/30 max-sm:group-aria-selected:w-5 max-sm:group-aria-selected:bg-white/25"
       />
       <span
         role="separator"
         aria-label="Trim the end"
         onPointerDown={(event) => drag(event, "end")}
-        className="absolute inset-y-0 right-0 w-2 cursor-ew-resize hover:bg-white/30"
+        className="absolute inset-y-0 right-0 w-2 cursor-ew-resize touch-none hover:bg-white/30 max-sm:group-aria-selected:w-5 max-sm:group-aria-selected:bg-white/25"
       />
     </div>
   );

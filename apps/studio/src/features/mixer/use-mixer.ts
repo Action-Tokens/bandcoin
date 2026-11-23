@@ -115,7 +115,9 @@ export function useMixer() {
     let frame = 0;
     const tick = () => {
       const at = engine.current?.position();
-      if (at !== null && at !== undefined) setTime(at);
+      // The engine's clock runs on past the last clip until its end timer fires.
+      if (at !== null && at !== undefined)
+        setTime(Math.min(at, mixLength(projectRef.current.tracks)));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -144,7 +146,8 @@ export function useMixer() {
     const at = engine.current?.position();
     engine.current?.stop();
     setPlaying(false);
-    if (at !== null && at !== undefined) setTime(at);
+    if (at !== null && at !== undefined)
+      setTime(Math.min(at, mixLength(projectRef.current.tracks)));
   }
 
   function stop() {
@@ -563,6 +566,11 @@ export function useMixer() {
     save: () => save.mutate({ projectId, name, data: project }),
     open,
     newProject: () => open({ projectId: null, name: "Untitled mix", data: emptyProject() }),
+    /** The open project was deleted: keep the tracks as a new, unsaved mix. */
+    detach: () => {
+      setProjectId(null);
+      setDirty(true);
+    },
   };
 }
 

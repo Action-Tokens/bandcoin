@@ -10,6 +10,7 @@ import { useConnectWalletDialogStore } from "@bandcoin/wallet";
 
 import { api } from "~/trpc/react";
 
+import { useRefreshCoinsOnSettle } from "../coins/use-refresh-on-settle";
 import { TOOL_PAGES, type ToolId } from "../shell/nav";
 import { buildInput, Composer, type Settings } from "./composer";
 import { Exchange } from "./result";
@@ -91,6 +92,9 @@ export function ToolPage({ tool }: { tool: ToolId }) {
   const nameOf = (id: string | null) =>
     prices.data?.models.find((model) => model.id === id)?.name ?? id ?? "";
   const items = (runs.data?.pages.flatMap((p) => p.items) ?? []).slice().reverse();
+  useRefreshCoinsOnSettle(
+    items.filter((run) => run.status === "QUEUED" || run.status === "RUNNING").length,
+  );
 
   const start = api.generate.start.useMutation({
     onSuccess: async () => {

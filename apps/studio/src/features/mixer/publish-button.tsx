@@ -52,16 +52,21 @@ export function PublishButton({
         disabled={mixer.empty || mixer.publishing !== null}
         onClick={() => mixer.publish(artistUrl)}
         title="Render the mix and its stems and open the portal's new-song form"
+        className="max-sm:px-2.5"
       >
         {mixer.publishing ? <Loader2 className="animate-spin" /> : <Rocket />}
-        {mixer.publishing ?? "Publish"}
+        <span className="max-sm:sr-only">{mixer.publishing ?? "Publish"}</span>
       </Button>
     );
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" className="text-fg-muted" title="Publishing is for artists">
-          <Lock /> Publish
+        <Button
+          variant="outline"
+          className="text-fg-muted max-sm:px-2.5"
+          title="Publishing is for artists"
+        >
+          <Lock /> <span className="max-sm:sr-only">Publish</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="grid w-72 gap-3 p-4">

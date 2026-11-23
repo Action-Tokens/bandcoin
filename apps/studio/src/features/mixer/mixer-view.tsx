@@ -3,6 +3,7 @@
 import { Loader2, Plus, Save, SlidersHorizontal, UploadCloud } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
+import toast from "react-hot-toast";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@bandcoin/ui/components/button";
@@ -13,6 +14,7 @@ import { useConnectWalletDialogStore } from "@bandcoin/wallet";
 import { api } from "~/trpc/react";
 
 import { ARTIST_URL } from "../shell/nav";
+import { MobileTransport } from "./mobile-controls";
 import { ProjectsMenu } from "./projects-menu";
 import { PublishButton } from "./publish-button";
 import { AddAudioPanel } from "./sources";
@@ -36,7 +38,11 @@ export function MixerView() {
   const utils = api.useUtils();
   const search = useSearchParams();
   const fromRun = search.get("run");
+  const fromProject = search.get("project");
   const added = useRef<string | null>(null);
+  const restored = useRef(false);
+  const [restoreDone, setRestoreDone] = useState(false);
+  const restoring = Boolean(fromProject) && status !== "unauthenticated" && !restoreDone;
   const [panel, setPanel] = useState(false);
   const [dropping, setDropping] = useState(false);
 
@@ -52,6 +58,31 @@ export function MixerView() {
       })
       .catch(() => undefined);
   }, [fromRun, status, utils, mixer]);
+
+  // A refresh reopens the project you were on: its id lives in the address.
+  useEffect(() => {
+    if (restored.current || !fromProject || status !== "authenticated") return;
+    restored.current = true;
+    void utils.projects.get
+      .fetch({ projectId: fromProject })
+      .then((project) =>
+        mixer.open({ projectId: project.id, name: project.name, data: project.data }),
+      )
+      .catch(() => toast.error("That project couldn't be opened."))
+      .finally(() => setRestoreDone(true));
+  }, [fromProject, status, utils, mixer]);
+
+  // Keep the address in step with the open project (and drop a used ?run=, so
+  // a refresh doesn't add that track again).
+  useEffect(() => {
+    if (restoring) return;
+    const url = new URL(window.location.href);
+    const before = url.search;
+    if (mixer.projectId) url.searchParams.set("project", mixer.projectId);
+    else url.searchParams.delete("project");
+    if (mixer.projectId || added.current) url.searchParams.delete("run");
+    if (url.search !== before) window.history.replaceState(null, "", url);
+  }, [mixer.projectId, restoring]);
 
   if (status === "unauthenticated")
     return (
@@ -83,20 +114,21 @@ export function MixerView() {
       }}
     >
       <h1 className="sr-only">Mixer</h1>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
+      <div className="flex shrink-0 items-center gap-1.5 px-3 py-2 sm:flex-wrap sm:gap-2 sm:px-6 sm:py-3">
         <input
           aria-label="Project name"
           value={mixer.name}
           maxLength={80}
           onChange={(event) => mixer.setName(event.target.value)}
-          className="display hover:bg-surface-2/60 focus:bg-surface-2 min-w-0 flex-1 truncate rounded-xl bg-transparent px-2 py-1 text-2xl outline-none sm:text-3xl"
+          className="display hover:bg-surface-2/60 focus:bg-surface-2 min-w-0 flex-1 truncate rounded-xl bg-transparent px-2 py-1 text-xl outline-none sm:text-3xl"
         />
         {mixer.dirty && !mixer.empty && (
           <span className="text-fg-faint hidden text-xs font-semibold sm:inline">Not saved</span>
         )}
         <ProjectsMenu mixer={mixer} />
         {!mixer.empty && (
-          <Button variant="outline" onClick={() => setPanel(true)}>
+          // Phones add audio from the row under the tracks, to keep this bar on one line.
+          <Button variant="outline" className="max-sm:hidden" onClick={() => setPanel(true)}>
             <Plus /> Add audio
           </Button>
         )}
@@ -110,7 +142,9 @@ export function MixerView() {
           onClick={mixer.save}
         >
           {mixer.saving ? <Loader2 className="animate-spin" /> : <Save />}
-          {mixer.saving ? "Saving…" : mixer.dirty || !mixer.projectId ? "Save" : "Saved"}
+          <span className="max-sm:sr-only">
+            {mixer.saving ? "Saving…" : mixer.dirty || !mixer.projectId ? "Save" : "Saved"}
+          </span>
         </Button>
       </div>
 
@@ -125,19 +159,31 @@ export function MixerView() {
         </a>
       )}
 
-      {mixer.empty ? (
+      {restoring ? (
+        <div className="grid flex-1 place-items-center">
+          <Loader2
+            aria-label="Opening your project"
+            className="text-fg-muted size-6 animate-spin"
+          />
+        </div>
+      ) : mixer.empty ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <StartScreen mixer={mixer} />
         </div>
       ) : (
-        <div className="bg-surface/70 mx-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.6rem] border-2 sm:mx-6">
+        <div className="bg-surface/70 mx-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.2rem] border-2 sm:mx-6 sm:rounded-[1.6rem]">
           <Timeline mixer={mixer} onAdd={() => setPanel(true)} />
         </div>
       )}
 
-      {!mixer.empty && (
-        <div className="shrink-0 px-4 pt-3 pb-4 sm:px-6">
-          <Transport mixer={mixer} />
+      {!mixer.empty && !restoring && (
+        <div className="shrink-0 px-2 pt-2 pb-2 sm:px-6 sm:pt-3 sm:pb-4">
+          <div className="hidden sm:block">
+            <Transport mixer={mixer} />
+          </div>
+          <div className="sm:hidden">
+            <MobileTransport mixer={mixer} />
+          </div>
         </div>
       )}
 

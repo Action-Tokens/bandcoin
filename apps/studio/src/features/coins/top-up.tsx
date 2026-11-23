@@ -59,7 +59,11 @@ export function TopUp() {
   const [paying, setPaying] = useState(false);
 
   const refresh = () =>
-    Promise.all([utils.coins.balance.invalidate(), utils.coins.ledger.invalidate()]);
+    Promise.all([
+      utils.coins.balance.invalidate(),
+      utils.coins.ledger.invalidate(),
+      utils.coins.usage.invalidate(),
+    ]);
   const wallet = useWalletPayment({
     start: async () => {
       const started = await start.mutateAsync(input!);
@@ -93,6 +97,9 @@ export function TopUp() {
   }
 
   const data = quote.data;
+  // While a new choice is being priced, the last quote is still on screen: it
+  // must not be payable, or the button would show one price and charge another.
+  const stale = quote.isPlaceholderData;
   const busy = paying || wallet.busy;
   const problems = data?.problems ?? [];
 
@@ -199,7 +206,13 @@ export function TopUp() {
       </div>
 
       {status === "authenticated" && input && (
-        <div className="grid gap-2 border-t pt-4 text-sm">
+        <div
+          aria-busy={stale}
+          className={cn(
+            "grid gap-2 border-t pt-4 text-sm transition-opacity",
+            stale && "opacity-50",
+          )}
+        >
           {!data ? (
             <Skeleton className="h-12 w-full" />
           ) : (
@@ -249,7 +262,11 @@ export function TopUp() {
       <Button
         className="justify-self-start"
         disabled={
-          status !== "authenticated" || !data?.ok || busy || (currency === "USD" && !cardReady)
+          status !== "authenticated" ||
+          !data?.ok ||
+          stale ||
+          busy ||
+          (currency === "USD" && !cardReady)
         }
         onClick={() =>
           currency === "USD"
@@ -260,7 +277,7 @@ export function TopUp() {
         {busy && <Loader2 className="animate-spin" />}
         {busy ? (
           "Working…"
-        ) : data ? (
+        ) : data && !stale ? (
           <>
             Pay <Money amount={data.pay} currency={data.currency} />
           </>

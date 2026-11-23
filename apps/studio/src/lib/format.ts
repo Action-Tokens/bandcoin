@@ -58,3 +58,7 @@ export function timeAgo(date: Date | string, now = Date.now()) {
     unit[0],
   );
 }
+
+/** "1 coin", "6 coins", "1,000 coins". */
+export const coinCount = (coins: number) =>
+  `${coins.toLocaleString("en-US")} ${coins === 1 ? "coin" : "coins"}`;

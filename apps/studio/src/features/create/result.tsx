@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from "@bandcoin/ui/components/dial
 import { Markdown } from "@bandcoin/ui/patterns/markdown";
 import { cn } from "@bandcoin/ui/lib/cn";
 
-import { timeAgo } from "~/lib/format";
+import { coinCount, timeAgo } from "~/lib/format";
 import { api, type RouterOutputs } from "~/trpc/react";
 
 export type Run = RouterOutputs["generate"]["library"]["items"][number];
@@ -46,7 +46,7 @@ export function Exchange({
           <p className="bg-danger-soft text-danger flex items-start gap-2 rounded-2xl px-4 py-3 text-sm">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
-              {run.error ?? "It didn't work."} Your {run.cost} coins came back.
+              {run.error ?? "It didn't work."} Your {coinCount(run.cost)} came back.
             </span>
           </p>
         ) : (

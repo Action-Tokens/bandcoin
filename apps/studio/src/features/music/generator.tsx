@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { Popover, PopoverContent, PopoverTrigger } from "@bandcoin/ui/components/popover";
 import { cn } from "@bandcoin/ui/lib/cn";
 
+import { coinCount } from "~/lib/format";
 import { api } from "~/trpc/react";
 
 type Kind = "CLIP" | "SONG";
@@ -140,6 +141,13 @@ export function MusicGenerator({
         <button
           type="submit"
           disabled={!ready}
+          aria-label={
+            start.isPending
+              ? "Starting…"
+              : price != null
+                ? `Generate for ${coinCount(price)}`
+                : "Generate"
+          }
           className="bg-primary text-primary-foreground ml-auto flex h-10 items-center gap-2 rounded-full pr-1.5 pl-4 text-sm font-bold transition-transform hover:scale-[1.02] disabled:opacity-40 disabled:hover:scale-100"
         >
           {start.isPending ? "Starting…" : "Generate"}

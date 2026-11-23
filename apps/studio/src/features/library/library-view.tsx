@@ -11,7 +11,7 @@ import { cn } from "@bandcoin/ui/lib/cn";
 import { EmptyState } from "@bandcoin/ui/patterns/empty-state";
 import { TallText } from "@bandcoin/ui/patterns/tall-text";
 
-import { timeAgo } from "~/lib/format";
+import { coinCount, timeAgo } from "~/lib/format";
 import { api } from "~/trpc/react";
 
 import type { Run } from "../create/result";
@@ -146,7 +146,7 @@ function CreationCard({ run }: { run: Run }) {
       <span className="grid gap-0.5 p-3">
         <span className="truncate text-sm font-semibold">{run.prompt}</span>
         <span className="text-fg-faint text-xs">
-          {timeAgo(run.createdAt)} · {run.cost} coins
+          {timeAgo(run.createdAt)} · {coinCount(run.cost)}
         </span>
       </span>
     </Link>

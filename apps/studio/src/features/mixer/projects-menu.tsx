@@ -20,8 +20,9 @@ export function ProjectsMenu({ mixer }: { mixer: Mixer }) {
   const list = api.projects.list.useQuery(undefined, { enabled: open });
   const [loading, setLoading] = useState<string | null>(null);
   const remove = api.projects.remove.useMutation({
-    onSuccess: () => {
+    onSuccess: (_, { projectId }) => {
       toast.success("Project deleted");
+      if (projectId === mixer.projectId) mixer.detach();
       void utils.projects.list.invalidate();
     },
     onError: (error) => toast.error(error.message),
@@ -43,8 +44,8 @@ export function ProjectsMenu({ mixer }: { mixer: Mixer }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline">
-          <FolderOpen /> Projects
+        <Button variant="outline" className="max-sm:px-2.5">
+          <FolderOpen /> <span className="max-sm:sr-only">Projects</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-1.5">

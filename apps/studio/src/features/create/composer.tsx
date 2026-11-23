@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@bandcoin/ui/components
 import { Switch } from "@bandcoin/ui/components/switch";
 import { cn } from "@bandcoin/ui/lib/cn";
 
+import { coinCount } from "~/lib/format";
 import { api, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 
 import type { ToolId } from "../shell/nav";
@@ -243,6 +244,13 @@ export function Composer({
           <button
             type="submit"
             disabled={!ready}
+            aria-label={
+              busy
+                ? "Starting…"
+                : price.data
+                  ? `Generate for ${coinCount(price.data.coins)}`
+                  : "Generate"
+            }
             className="bg-primary text-primary-foreground ml-auto flex h-10 items-center gap-2 rounded-full pr-1.5 pl-4 text-sm font-bold transition-transform hover:scale-[1.02] disabled:opacity-40 disabled:hover:scale-100"
           >
             {busy ? "Starting…" : "Generate"}

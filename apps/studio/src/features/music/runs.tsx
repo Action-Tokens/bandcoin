@@ -6,9 +6,10 @@ import Link from "next/link";
 import { Skeleton } from "@bandcoin/ui/components/skeleton";
 import { EmptyState } from "@bandcoin/ui/patterns/empty-state";
 
-import { timeAgo } from "~/lib/format";
+import { coinCount, timeAgo } from "~/lib/format";
 import { api } from "~/trpc/react";
 
+import { useRefreshCoinsOnSettle } from "../coins/use-refresh-on-settle";
 import { downloadName, isWorking, runLabel } from "./run-status";
 
 /** Your latest music runs: playing while they're made, then ready to play, download or mix. */
@@ -18,6 +19,7 @@ export function MusicRuns({ mixerLink = false }: { mixerLink?: boolean }) {
     refetchInterval: (query) =>
       query.state.data?.some((run) => isWorking(run.status)) ? 4000 : false,
   });
+  useRefreshCoinsOnSettle(recent.data?.filter((run) => isWorking(run.status)).length ?? 0);
 
   if (recent.isPending)
     return (
@@ -52,7 +54,7 @@ export function MusicRuns({ mixerLink = false }: { mixerLink?: boolean }) {
               <div className="grid min-w-0 gap-0.5">
                 <p className="line-clamp-2 text-sm font-semibold">{run.prompt}</p>
                 <p className="text-fg-faint text-xs">
-                  {run.message ?? "Music"} · {run.cost} coins · {timeAgo(run.createdAt)}
+                  {run.message ?? "Music"} · {coinCount(run.cost)} · {timeAgo(run.createdAt)}
                 </p>
               </div>
               <span className="text-fg-muted flex items-center gap-1.5 text-xs font-semibold">

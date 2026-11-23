@@ -84,7 +84,7 @@ function ToolLine({ tool }: { tool: Tool }) {
         {count(tool.creations)} {tool.creations === 1 ? "creation" : "creations"}
       </span>
       <span className="w-24 text-right text-sm font-bold tabular-nums">
-        {count(tool.spent)} coins
+        {count(tool.spent)} {tool.spent === 1 ? "coin" : "coins"}
       </span>
     </li>
   );

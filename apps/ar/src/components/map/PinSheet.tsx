@@ -17,9 +17,9 @@ import {
   compassPoint,
   bearingDegrees,
   distanceMeters,
-  formatDistance,
   travelMinutes,
 } from "@bandcoin/ar-core/ar/geo";
+import { formatDistance } from "@bandcoin/utils/units";
 import { pinStatus, timeRemaining } from "@bandcoin/ar-core/ar/rarity";
 import type { ArPin, GeoFix, TravelMode } from "@bandcoin/ar-core/ar/types";
 import { cn } from "@bandcoin/ui/lib/cn";
@@ -246,7 +246,7 @@ function PinSheetBody({
               Directions &middot; {formatDistance(distance ?? 0)}
             </ArButton>
             <p className="text-ar-faint text-center text-[11px]">
-              Get within {AR_CAPTURE_RADIUS} m to capture this one.
+              Get within {formatDistance(AR_CAPTURE_RADIUS)} to capture this one.
             </p>
           </>
         ) : (

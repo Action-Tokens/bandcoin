@@ -3,7 +3,8 @@ import { Zap } from "lucide-react";
 import { useEffect } from "react";
 
 import { NearbyCardSkeleton } from "~/components/ui/Skeleton";
-import { AR_CAPTURE_RADIUS, formatDistance } from "@bandcoin/ar-core/ar/geo";
+import { AR_CAPTURE_RADIUS } from "@bandcoin/ar-core/ar/geo";
+import { formatDistance } from "@bandcoin/utils/units";
 import { pinStatus, RARITY_META } from "@bandcoin/ar-core/ar/rarity";
 import type { ArPin } from "@bandcoin/ar-core/ar/types";
 import { useDragScroll } from "~/lib/ar/useDragScroll";

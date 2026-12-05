@@ -22,7 +22,6 @@ import { useEffect, useRef, useState } from "react";
 
 import { HoloCard } from "~/components/cards/HoloCard";
 import { DeleteAccountPanel } from "~/components/profile/DeleteAccountPanel";
-import { lastMapView, MapStyleOptions } from "~/components/map/MapLayersSheet";
 import { MuralPackSettings } from "~/components/murals/MuralPackSettings";
 import { Skeleton } from "~/components/ui/Skeleton";
 import { AppShell, BackButton, ScreenHeader } from "~/components/shell/AppShell";
@@ -39,6 +38,7 @@ import { useDragScroll } from "~/lib/ar/useDragScroll";
 import { useArtists, useCollectedPinsQuery } from "~/lib/ar/usePins";
 import { site } from "@bandcoin/ar-core/site";
 import { cn } from "@bandcoin/ui/lib/cn";
+import { UnitsChoice } from "~/components/profile/UnitsChoice";
 
 const THEME_OPTIONS: {
   value: ThemePreference;
@@ -355,6 +355,7 @@ export default function ProfileScreen() {
               </div>
             </div>
           </div>
+          <UnitsChoice />
         </section>
 
         {/* ── Settings ─────────────────────────────────────────────── */}
@@ -400,16 +401,6 @@ export default function ProfileScreen() {
             <MuralLayerSetting />
 
             {SHOW_FEEDBACK_TEST && <FeedbackTest />}
-          </div>
-        </section>
-
-        {/* ── Map: type, 2D / 3D, terrain ───────────────────────────── */}
-        <section className="mt-5 px-5">
-          <h2 className="font-hud text-ar-faint mb-2.5 text-[9.5px] font-semibold tracking-[0.24em] uppercase">
-            Map
-          </h2>
-          <div className="ar-bevel rounded-ar px-3.5 pt-0.5 pb-3.5">
-            <MapStyleOptions view={lastMapView()} />
           </div>
         </section>
 

@@ -1,6 +1,11 @@
 import type { Db, LockedContentType, Prisma } from "@bandcoin/db";
 import { AppError, ErrorCodes } from "@bandcoin/errors";
 import { isOwnS3Url } from "@bandcoin/storage";
+import { formatDistance } from "@bandcoin/utils/units";
+
+/** The server can't see a person's units choice, so limits read in both: "250 ft (75 m)". */
+const bothUnits = (m: number) =>
+  `${formatDistance(m, { units: "imperial" })} (${formatDistance(m, { units: "metric" })})`;
 
 /**
  * Locked content inside a contract NFT, as on the old Bandcoin: songs, images,
@@ -55,7 +60,7 @@ export function checkLockedContents(items: LockedContentInput[]) {
       radiusMeters > UNLOCK_RADIUS.max
     )
       throw invalid(
-        `${which}: the radius can be from ${UNLOCK_RADIUS.min} to ${UNLOCK_RADIUS.max} m.`,
+        `${which}: the radius can be from ${bothUnits(UNLOCK_RADIUS.min)} to ${bothUnits(UNLOCK_RADIUS.max)}.`,
       );
     if (places.length === 0)
       throw invalid(`${which}: add at least one place, or turn the condition off.`);

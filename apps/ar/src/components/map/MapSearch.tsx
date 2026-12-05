@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, MapPin, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { distanceMeters, formatDistance } from "@bandcoin/ar-core/ar/geo";
+import { distanceMeters } from "@bandcoin/ar-core/ar/geo";
+import { formatDistance } from "@bandcoin/utils/units";
 import type { ArPin, Coords, GeoFix } from "@bandcoin/ar-core/ar/types";
 import { api } from "~/trpc/react";
 

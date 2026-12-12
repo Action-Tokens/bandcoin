@@ -9,6 +9,7 @@ import { SharedThemeSync } from "@bandcoin/ui/patterns/shared-theme-sync";
 import { ConnectWalletPopups } from "@bandcoin/wallet";
 
 import { SessionSync } from "~/features/account/session-sync";
+import { WelcomeGate } from "~/features/account/welcome-gate";
 import { TRPCReactProvider } from "~/trpc/react";
 
 /** Client providers shared by every page. */
@@ -26,6 +27,7 @@ export function Providers({ children }: { children: ReactNode }) {
           {children}
           {/* the connect dialog and the toaster every wallet and payment toast uses */}
           <ConnectWalletPopups className="" />
+          <WelcomeGate />
           <SessionSync />
         </TRPCReactProvider>
       </SessionProvider>

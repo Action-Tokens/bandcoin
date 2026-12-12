@@ -6,9 +6,11 @@ import { generateRouter } from "./routers/studio/generate";
 import { musicRouter } from "./routers/studio/music";
 import { projectsRouter } from "./routers/studio/projects";
 import { createRouter } from "./trpc";
+import { welcomeRouter } from "./routers/welcome";
 
 /** The Studio app's API (studio.bandcoin.io): coins, music, and the image, video and writing tools. */
 export const studioRouter = createRouter({
+  welcome: welcomeRouter,
   account: accountRouter,
   agent: agentRouter,
   coins: coinsRouter,

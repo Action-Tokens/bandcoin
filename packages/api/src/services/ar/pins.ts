@@ -1,3 +1,4 @@
+import { DESIGN_SELECT, presentDesign } from "../maps/designs";
 import type { Horizon } from "@stellar/stellar-sdk";
 
 import { deriveRarity } from "@bandcoin/ar-core/ar/rarity";
@@ -427,14 +428,19 @@ export async function mapLayerChips(
       icon: true,
       color: true,
       artist: { select: { name: true, avatarUrl: true } },
+      design: { select: DESIGN_SELECT },
     },
   });
   return layers
-    .map(({ artist, ...layer }) => ({
-      ...layer,
-      artist: artist.name,
-      artistImage: artist.avatarUrl ?? null,
-      pinCount: countOf.get(layer.id) ?? 0,
-    }))
+    .map(({ artist, design, ...layer }) => {
+      const d = presentDesign(design);
+      return {
+        ...layer,
+        artist: artist.name,
+        artistImage: artist.avatarUrl ?? null,
+        pinCount: countOf.get(layer.id) ?? 0,
+        design: d?.published ? { id: d.id, version: d.version, has3d: d.has3d } : null,
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name) || a.artist.localeCompare(b.artist));
 }

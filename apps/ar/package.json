@@ -15,6 +15,7 @@
   "dependencies": {
     "@bandcoin/api": "workspace:*",
     "@bandcoin/ar-core": "workspace:*",
+    "@bandcoin/map-style": "workspace:*",
     "@bandcoin/map": "workspace:*",
     "@bandcoin/auth": "workspace:*",
     "@bandcoin/db": "workspace:*",

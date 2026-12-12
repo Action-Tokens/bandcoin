@@ -641,6 +641,9 @@ importers:
       '@bandcoin/map':
         specifier: workspace:*
         version: link:../../packages/map
+      '@bandcoin/map-style':
+        specifier: workspace:*
+        version: link:../../packages/map-style
       '@bandcoin/ui':
         specifier: workspace:*
         version: link:../../packages/ui

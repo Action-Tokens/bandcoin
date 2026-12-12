@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 
-/** Bandcoin's mark, in this app's public folder. */
-export const SITE_MARK = "/images/logo-mark.png";
+import { site } from "@bandcoin/ar-core/site";
+
+/** Bandcoin's mark (`public/brand/`, the same file the AR app uses). */
+export const SITE_MARK = site.assets.mark;
 
 /**
  * The first usable picture of `candidates` (missing and blank ones are skipped), else Bandcoin's

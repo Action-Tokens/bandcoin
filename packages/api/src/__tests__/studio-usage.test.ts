@@ -195,9 +195,15 @@ describe("your Studio usage", () => {
           session: user ? { user } : null,
         }),
       );
-    await expect(callerFor(null).coins.usage({})).rejects.toThrow();
-    const mine = callerFor({ id: "u9", role: "FAN", walletAddress: "G9", walletType: "email" });
-    await expect(mine.coins.usage({ days: 30 })).resolves.toMatchObject({ bought: 100 });
-    await expect(mine.coins.usage({ days: 45 as never })).rejects.toThrow();
+    // The router reads the real clock, and the fixtures are dated around `now`.
+    vi.useFakeTimers({ now });
+    try {
+      await expect(callerFor(null).coins.usage({})).rejects.toThrow();
+      const mine = callerFor({ id: "u9", role: "FAN", walletAddress: "G9", walletType: "email" });
+      await expect(mine.coins.usage({ days: 30 })).resolves.toMatchObject({ bought: 100 });
+      await expect(mine.coins.usage({ days: 45 as never })).rejects.toThrow();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

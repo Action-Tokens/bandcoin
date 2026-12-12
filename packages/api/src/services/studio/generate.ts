@@ -1,3 +1,4 @@
+import { usdToMicro, type AiCall, type JobAi } from "@bandcoin/ai";
 import { AppError, ErrorCodes, isAppError } from "@bandcoin/errors";
 import { uploadBufferToS3, type Placement } from "@bandcoin/storage";
 
@@ -7,9 +8,18 @@ import type { Context, SessionUser } from "../../context";
 import { enqueueJob } from "../jobs/queue";
 import { holdCoins } from "./balance";
 import type { GenerateInput, GenerateTool } from "./generate-input";
-import type { GenerateProvider } from "./google";
-import { checkOptions, type Provider, providerReady } from "./models";
-import { loadPricing, runPrice } from "./pricing";
+import { type GenerateProvider, googleProvider } from "./google";
+import { checkOptions, type Provider } from "./models";
+import { openaiProvider } from "./openai";
+import { loadPricing, providerCostUsd, runPrice } from "./pricing";
+import {
+  aiProviderOf,
+  chargesCoins,
+  generateAiKind,
+  giveBackStudioRoute,
+  routeStudioRun,
+  studioAiRequest,
+} from "./route";
 import type { MusicOutput } from "./music";
 import { failRun, keepRun } from "./run";
 import { seoPrompt, socialPrompt } from "./writing";
@@ -63,14 +73,22 @@ export function providerPrompt(input: GenerateInput) {
 }
 
 export async function startGeneration(ctx: ServiceCtx, user: SessionUser, input: GenerateInput) {
-  // Refuses a model or option that doesn't fit, or a provider that isn't set up,
-  // before anything is created or held.
+  // Refuses a model or option that doesn't fit before anything is created or held.
   const model = checkOptions(input);
-  if (!providerReady(model.provider))
-    throw new AppError(ErrorCodes.PRECONDITION_NOT_MET, {
-      message: `${model.name} isn't set up yet. Pick another model.`,
-    });
-  const coins = runPrice(input, await loadPricing(ctx));
+  // Who pays: the person's own key, a free daily use, or coins (see ./route).
+  const request = await studioAiRequest(ctx, user, generateAiKind(input.tool), {
+    provider: aiProviderOf(model.provider),
+    model: input.model,
+  });
+  // A provider the platform has no key for can still run on the person's own key.
+  const route = await routeStudioRun(ctx, request).catch((error: unknown) => {
+    if (isAppError(error) && error.code === ErrorCodes.CONFIG_MISSING)
+      throw new AppError(ErrorCodes.PRECONDITION_NOT_MET, {
+        message: `${model.name} isn't set up yet. Pick another model, or add your own key.`,
+      });
+    throw error;
+  });
+  const coins = chargesCoins(route) ? runPrice(input, await loadPricing(ctx)) : 0;
   const prompt = promptOf(input);
   const artist = await ctx.db.artist.findUnique({
     where: { userId: user.id },
@@ -91,25 +109,31 @@ export async function startGeneration(ctx: ServiceCtx, user: SessionUser, input:
   });
   ctx.activity.set({ targetType: "Generation", targetId: generation.id, amount: String(coins) });
   try {
-    await holdCoins(ctx, {
-      userId: user.id,
-      generationId: generation.id,
-      coins,
-      note: `${LABEL[input.tool]}: ${prompt.slice(0, 80)}`,
-    });
+    if (coins > 0)
+      await holdCoins(ctx, {
+        userId: user.id,
+        generationId: generation.id,
+        coins,
+        note: `${LABEL[input.tool]}: ${prompt.slice(0, 80)}`,
+      });
+    await enqueueJob(
+      ctx.db,
+      GENERATE_JOB,
+      { generationId: generation.id, input, ai: route },
+      { maxAttempts: 1 },
+    );
   } catch (error) {
-    // Not enough coins: the run never starts.
+    // Not enough coins (or the queue failed): the run never starts, and a free use comes back.
     await ctx.db.generation.delete({ where: { id: generation.id } });
+    await giveBackStudioRoute(ctx, request, route);
     throw error;
   }
-  await enqueueJob(
-    ctx.db,
-    GENERATE_JOB,
-    { generationId: generation.id, input },
-    { maxAttempts: 1 },
-  );
-  return { generationId: generation.id, coins };
+  return { generationId: generation.id, coins, billing: route.billing };
 }
+
+/** The provider (Google or OpenAI) for a resolved call, on that call's key. */
+export const providerFor = (ai: AiCall): GenerateProvider =>
+  ai.provider === "gemini" ? googleProvider(ai.apiKey) : openaiProvider(ai.apiKey);
 
 async function produce(
   provider: GenerateProvider,
@@ -162,7 +186,14 @@ export async function runGeneration(
   ctx: Db,
   generationId: string,
   input: GenerateInput,
-  deps: { providers: Record<Provider, GenerateProvider>; upload?: typeof uploadBufferToS3 },
+  deps: {
+    /** Fixed providers (tests); the worker passes `ai` instead, which brings the right key. */
+    providers?: Record<Provider, GenerateProvider>;
+    ai?: JobAi;
+    /** How a call becomes a provider (tests swap it). */
+    providerOf?: (ai: AiCall) => GenerateProvider;
+    upload?: typeof uploadBufferToS3;
+  },
 ) {
   // Take the run once: a second worker finds it already running.
   const { count } = await ctx.db.generation.updateMany({
@@ -179,12 +210,32 @@ export async function runGeneration(
     select: { userId: true, artistId: true },
   });
   try {
-    const { outputs, tokens } = await produce(
-      deps.providers[checkOptions(input).provider],
-      input,
-      deps.upload ?? uploadBufferToS3,
-      ownerPlacement(owner, "generated"),
-    );
+    const upload = deps.upload ?? uploadBufferToS3;
+    const placement = ownerPlacement(owner, "generated");
+    const make = (provider: GenerateProvider) => produce(provider, input, upload, placement);
+    const { ai } = deps;
+    const { outputs, tokens } = ai
+      ? await (async () => {
+          const pricing = await loadPricing(ctx);
+          return ai.run(async (call) => {
+            const started = Date.now();
+            const made = await make((deps.providerOf ?? providerFor)(call));
+            // Per-run pricing: the model's API cost at the options asked for.
+            await call.log(
+              {
+                images: input.tool === "IMAGE" ? made.outputs.length : 0,
+                units: input.tool === "VIDEO" ? 1 : 0,
+                output: made.tokens ?? 0,
+              },
+              {
+                costMicroUsd: usdToMicro(providerCostUsd(input, pricing)),
+                durationMs: Date.now() - started,
+              },
+            );
+            return made;
+          });
+        })()
+      : await make(deps.providers![checkOptions(input).provider]);
     await ctx.db.generation.update({
       where: { id: generationId },
       data: { status: "SUCCEEDED", progress: 100, outputs, tokensUsed: tokens },
@@ -197,6 +248,7 @@ export async function runGeneration(
         ? error.message
         : "The generator had a problem. Your coins came back; try again in a moment.";
     console.error("[studio] run failed", { generationId, tool: input.tool, error });
+    await deps.ai?.refundFree();
     await failRun(ctx, generationId, reason);
     return { generationId, outcome: "FAILED" as const, reason };
   }

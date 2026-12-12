@@ -5,11 +5,20 @@ import { ownerPlacement } from "../placement";
 
 import type { Context, SessionUser } from "../../context";
 import { enqueueJob } from "../jobs/queue";
+import { usdToMicro, type AiCall, type JobAi } from "@bandcoin/ai";
+
 import { holdCoins } from "./balance";
 import { LIVE_MODEL } from "./live";
-import { type MusicKind, MUSIC_MODELS, type MusicProvider } from "./lyria";
+import { type MusicKind, MUSIC_MODELS, type MusicProvider, lyriaProvider } from "./lyria";
 import { loadPricing, musicPrices } from "./pricing";
 import { failRun, keepRun } from "./run";
+import {
+  chargesCoins,
+  giveBackStudioRoute,
+  MUSIC_AI_KIND,
+  routeStudioRun,
+  studioAiRequest,
+} from "./route";
 
 /**
  * Studio's music runs: a clip or a full song from a prompt. Starting one
@@ -43,7 +52,13 @@ export async function startMusic(
     throw new AppError(ErrorCodes.VALIDATION_FAILED, {
       message: `Describe the music in 3 to ${MAX_PROMPT.toLocaleString("en-US")} characters.`,
     });
-  const coins = musicPrices(await loadPricing(ctx))[TOOL[input.kind]];
+  // Who pays: the person's own Gemini key, a free daily use (verified email), or coins.
+  const request = await studioAiRequest(ctx, user, MUSIC_AI_KIND[input.kind], {
+    provider: "gemini",
+    model: MUSIC_MODELS[input.kind],
+  });
+  const route = await routeStudioRun(ctx, request);
+  const coins = chargesCoins(route) ? musicPrices(await loadPricing(ctx))[TOOL[input.kind]] : 0;
   const artist = await ctx.db.artist.findUnique({
     where: { userId: user.id },
     select: { id: true },
@@ -63,26 +78,38 @@ export async function startMusic(
   });
   ctx.activity.set({ targetType: "Generation", targetId: generation.id, amount: String(coins) });
   try {
-    await holdCoins(ctx, {
-      userId: user.id,
-      generationId: generation.id,
-      coins,
-      note: `${LABEL[input.kind]}: ${prompt.slice(0, 80)}`,
-    });
+    if (coins > 0)
+      await holdCoins(ctx, {
+        userId: user.id,
+        generationId: generation.id,
+        coins,
+        note: `${LABEL[input.kind]}: ${prompt.slice(0, 80)}`,
+      });
+    await enqueueJob(
+      ctx.db,
+      "studio.music",
+      { generationId: generation.id, ai: route, kind: input.kind },
+      { maxAttempts: 1 },
+    );
   } catch (error) {
-    // Not enough coins: the run never starts.
+    // Not enough coins (or the queue failed): the run never starts, and a free use comes back.
     await ctx.db.generation.delete({ where: { id: generation.id } });
+    await giveBackStudioRoute(ctx, request, route);
     throw error;
   }
-  await enqueueJob(ctx.db, "studio.music", { generationId: generation.id }, { maxAttempts: 1 });
-  return { generationId: generation.id, coins };
+  return { generationId: generation.id, coins, billing: route.billing };
 }
 
 /** The worker's `studio.music`: one queued run, start to finish. */
 export async function runMusic(
   ctx: Pick<Context, "db">,
   generationId: string,
-  deps: { provider: MusicProvider; upload?: typeof uploadBufferToS3 },
+  deps: {
+    /** A fixed provider (tests); the worker passes `ai` instead, which brings the right key. */
+    provider?: MusicProvider;
+    ai?: JobAi;
+    upload?: typeof uploadBufferToS3;
+  },
 ) {
   // Take the run once: a second worker finds it already running.
   const { count } = await ctx.db.generation.updateMany({
@@ -96,7 +123,26 @@ export async function runMusic(
   });
   const kind: MusicKind = generation.model === MUSIC_MODELS.SONG ? "SONG" : "CLIP";
   try {
-    const result = await deps.provider.generate({ kind, prompt: generation.prompt });
+    const { ai } = deps;
+    const result = ai
+      ? await ai.run(async (call: AiCall) => {
+          const started = Date.now();
+          const made = await lyriaProvider(call.apiKey).generate({
+            kind,
+            prompt: generation.prompt,
+          });
+          const pricing = await loadPricing(ctx);
+          await call.log(
+            { units: 1 },
+            {
+              model: MUSIC_MODELS[kind],
+              costMicroUsd: usdToMicro(pricing.apiCostUsd[TOOL[kind]] ?? 0),
+              durationMs: Date.now() - started,
+            },
+          );
+          return made;
+        })
+      : await deps.provider!.generate({ kind, prompt: generation.prompt });
     const url = await (deps.upload ?? uploadBufferToS3)(result.audio, result.mimeType, {
       keyPrefix: "studio-music-",
       placement: ownerPlacement(generation, "generated"),
@@ -116,6 +162,7 @@ export async function runMusic(
         ? error.message
         : "The music service had a problem. Your coins came back; try again in a moment.";
     console.error("[studio] music run failed", { generationId, error });
+    await deps.ai?.refundFree();
     await failRun(ctx, generationId, reason);
     return { generationId, outcome: "FAILED" as const, reason };
   }

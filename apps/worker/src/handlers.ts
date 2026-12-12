@@ -1,17 +1,17 @@
+import { jobAi, runAi, type JobAiRoute, type SqlDb } from "@bandcoin/ai";
 import {
   type AgentRunPayload,
   createContext,
   dropDueHotspots,
   expireVanityLinks,
   checkDomains,
-  lyriaProvider,
+  generateAiKind,
   generateInput,
   importFacebookPost,
   type ImportPayload,
-  googleProvider,
-  openaiProvider,
   runGeneration,
-  openaiAgentModel,
+  agentModelForCall,
+  agentModelForJob,
   pinTags,
   placePhoto,
   runAgent,
@@ -54,7 +54,19 @@ export function handlersFor(deps: WorkerDeps): Record<string, JobHandler> {
         throw new AppError(ErrorCodes.VALIDATION_FAILED, {
           message: "studio.music needs a generationId",
         });
-      const result = await runMusic(deps, generationId, { provider: lyriaProvider() });
+      const route = (job.payload as { ai?: JobAiRoute }).ai;
+      if (!route)
+        throw new AppError(ErrorCodes.VALIDATION_FAILED, {
+          message: "studio.music has no AI route",
+        });
+      const kind = (job.payload as { kind?: unknown }).kind === "SONG" ? "musicSong" : "musicClip";
+      const result = await runMusic(deps, generationId, {
+        ai: jobAi(
+          deps.db,
+          { slot: "music", quota: kind, operation: "studio.music", generationId },
+          route,
+        ),
+      });
       return { result, target: { type: "Generation", id: generationId } };
     },
     // A Studio image, video or writing run: the model's provider (Google or OpenAI), then storage; coins kept or refunded. Never retried.
@@ -65,8 +77,17 @@ export function handlersFor(deps: WorkerDeps): Record<string, JobHandler> {
         throw new AppError(ErrorCodes.VALIDATION_FAILED, {
           message: "studio.generate needs a generationId and its input",
         });
+      const route = (job.payload as { ai?: JobAiRoute }).ai;
+      if (!route)
+        throw new AppError(ErrorCodes.VALIDATION_FAILED, {
+          message: "studio.generate has no AI route",
+        });
       const result = await runGeneration(deps, payload.generationId, input.data, {
-        providers: { google: googleProvider(), openai: openaiProvider() },
+        ai: jobAi(
+          deps.db,
+          { ...generateAiKind(input.data.tool), generationId: payload.generationId },
+          route,
+        ),
       });
       return { result, target: { type: "Generation", id: payload.generationId } };
     },
@@ -86,8 +107,17 @@ export function handlersFor(deps: WorkerDeps): Record<string, JobHandler> {
           message: "agent.run needs its run details",
         });
       useGeoCache(deps.db);
-      const result = await runAgent(context(), payload as AgentRunPayload, {
-        model: openaiAgentModel,
+      const run = payload as AgentRunPayload;
+      // The key was decided when the message was queued (see routeForJob): the person's own key,
+      // or a free use. Without a route (a job queued before this existed) the run is refused.
+      if (!run.ai)
+        throw new AppError(ErrorCodes.VALIDATION_FAILED, {
+          message: "agent.run has no AI route; ask again.",
+        });
+      const result = await runAgent(context(), run, {
+        model: agentModelForJob(
+          jobAi(deps.db, { slot: "agent", operation: "agent.run", jobId: run.agentJobId }, run.ai),
+        ),
       });
       return { result, target: { type: "AgentJob", id: payload.agentJobId } };
     },
@@ -118,14 +148,32 @@ export function handlersFor(deps: WorkerDeps): Record<string, JobHandler> {
             url: place.url ?? `https://www.google.com/maps/place/?q=place_id:${place.gPlaceId}`,
           };
         },
-        tags: (place) =>
-          pinTags(openaiAgentModel, {
-            title: place.title,
-            description: place.description,
-            latitude: place.latitude,
-            longitude: place.longitude,
-            type: "LANDMARK",
-          }),
+        // Shared tags are background work: the platform's key, logged to the artist, not counted.
+        tags: async (place) => {
+          const owner = await deps.db.pinBatchJob.findUnique({
+            where: { id: batchId },
+            select: { artist: { select: { userId: true } } },
+          });
+          if (!owner) return [];
+          return runAi(
+            deps.db,
+            {
+              userId: owner.artist.userId,
+              isAdmin: false,
+              platformOnly: true,
+              slot: "agent",
+              operation: "agent.web",
+            },
+            (ai) =>
+              pinTags(agentModelForCall(ai), {
+                title: place.title,
+                description: place.description,
+                latitude: place.latitude,
+                longitude: place.longitude,
+                type: "LANDMARK",
+              }),
+          );
+        },
       });
       return { result, target: { type: "PinBatchJob", id: batchId } };
     },

@@ -1,10 +1,34 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppError, ErrorCodes } from "@bandcoin/errors";
 
 import type { SessionUser } from "../context";
 import { blockedReason, lyricsOf } from "../services/studio/lyria";
 import { runMusic, startMusic, sweepStuckRuns } from "../services/studio/music";
+
+// Who pays for a run is decided by @bandcoin/ai (tested there); here it's a plain answer.
+const route = vi.hoisted(() => ({
+  source: "platform" as const,
+  provider: "gemini" as const,
+  model: "m",
+  isAdmin: false,
+  userId: "u1",
+  billing: "coins" as "coins" | "free" | "user" | "admin",
+}));
+const { routeForJob, refundJobRoute } = vi.hoisted(() => ({
+  routeForJob: vi.fn(),
+  refundJobRoute: vi.fn(),
+}));
+vi.mock("@bandcoin/ai", async (orig) => ({
+  ...(await orig<typeof import("@bandcoin/ai")>()),
+  routeForJob,
+  refundJobRoute,
+}));
+beforeEach(() => {
+  route.billing = "coins";
+  routeForJob.mockReset().mockImplementation(async () => ({ ...route }));
+  refundJobRoute.mockReset();
+});
 
 const user: SessionUser = { id: "u1", role: "FAN", walletAddress: "G1", walletType: "email" };
 
@@ -32,6 +56,7 @@ function setup(over: { canPay?: boolean; status?: string } = {}) {
       ...tx.studioLedgerEntry,
       findFirst: vi.fn().mockResolvedValue({ id: "hold1" }),
     },
+    user: { findUnique: vi.fn().mockResolvedValue({ emailVerifiedAt: new Date() }) },
     appSetting: { findUnique: vi.fn().mockResolvedValue(null) },
     artist: { findUnique: vi.fn().mockResolvedValue(null) },
     generation: {
@@ -70,7 +95,18 @@ describe("starting a music run", () => {
     expect(await startMusic(ctx, user, { kind: "SONG", prompt: " lo-fi beat " })).toEqual({
       generationId: "g1",
       coins: 11,
+      billing: "coins",
     });
+    expect(routeForJob).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        slot: "music",
+        quota: "musicSong",
+        provider: "gemini",
+        model: "lyria-3-pro-preview",
+      }),
+      { allowCoins: true },
+    );
     expect(db.generation.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -84,8 +120,34 @@ describe("starting a music run", () => {
       expect.objectContaining({ kind: "SPEND", status: "PENDING", amount: -11 }),
     ]);
     expect(db.job.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ type: "studio.music", maxAttempts: 1 }),
+      data: expect.objectContaining({
+        type: "studio.music",
+        maxAttempts: 1,
+        payload: expect.objectContaining({ kind: "SONG", ai: expect.anything() }),
+      }),
     });
+  });
+
+  it("a verified person's free clip holds no coins", async () => {
+    route.billing = "free";
+    const { ctx, db, ledger } = setup();
+    await expect(startMusic(ctx, user, { kind: "CLIP", prompt: "lo-fi beat" })).resolves.toEqual({
+      generationId: "g1",
+      coins: 0,
+      billing: "free",
+    });
+    expect(ledger).toEqual([]);
+    expect(db.generation.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ cost: 0 }) }),
+    );
+  });
+
+  it("gives a free use back when the run can't be queued", async () => {
+    route.billing = "free";
+    const { ctx, db } = setup();
+    db.job.create.mockRejectedValueOnce(new Error("queue down"));
+    await expect(startMusic(ctx, user, { kind: "CLIP", prompt: "lo-fi beat" })).rejects.toThrow();
+    expect(refundJobRoute).toHaveBeenCalledTimes(1);
   });
 
   it("starts nothing without enough coins, and leaves no run behind", async () => {

@@ -13,6 +13,30 @@ import {
 import { generateInput } from "../services/studio/generate-input";
 import { googleProvider, type GenerateProvider } from "../services/studio/google";
 
+// Who pays for a run is decided by @bandcoin/ai (tested there); here it's a plain answer.
+const route = vi.hoisted(() => ({
+  source: "platform" as const,
+  provider: "gemini" as const,
+  model: "m",
+  isAdmin: false,
+  userId: "u1",
+  billing: "coins" as "coins" | "free" | "user" | "admin",
+}));
+const { routeForJob, refundJobRoute } = vi.hoisted(() => ({
+  routeForJob: vi.fn(),
+  refundJobRoute: vi.fn(),
+}));
+vi.mock("@bandcoin/ai", async (orig) => ({
+  ...(await orig<typeof import("@bandcoin/ai")>()),
+  routeForJob,
+  refundJobRoute,
+}));
+beforeEach(() => {
+  route.billing = "coins";
+  routeForJob.mockReset().mockImplementation(async () => ({ ...route }));
+  refundJobRoute.mockReset();
+});
+
 beforeEach(() => {
   vi.stubEnv("GEMINI_API_KEY", "test-key");
   vi.stubEnv("OPENAI_API_KEY", "test-key");
@@ -45,6 +69,7 @@ function setup(over: { canPay?: boolean; status?: string } = {}) {
       ...tx.studioLedgerEntry,
       findFirst: vi.fn().mockResolvedValue({ id: "hold1" }),
     },
+    user: { findUnique: vi.fn().mockResolvedValue({ emailVerifiedAt: new Date() }) },
     appSetting: { findUnique: vi.fn().mockResolvedValue(null) },
     artist: { findUnique: vi.fn().mockResolvedValue(null) },
     generation: {
@@ -121,7 +146,7 @@ describe("starting a run", () => {
       generateInput.parse({ tool: "IMAGE", prompt: "a red guitar" }),
     );
     // Nano Banana 2.1 at 1K: $0.0336 + 30% → 5 coins
-    expect(started).toEqual({ generationId: "g1", coins: 5 });
+    expect(started).toEqual({ generationId: "g1", coins: 5, billing: "coins" });
     expect(db.generation.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ type: "IMAGE", model: "gemini-nano-banana-2.1" }),
@@ -131,8 +156,59 @@ describe("starting a run", () => {
       expect.objectContaining({ kind: "SPEND", status: "PENDING", amount: -5 }),
     ]);
     expect(db.job.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ type: "studio.generate", maxAttempts: 1 }),
+      data: expect.objectContaining({
+        type: "studio.generate",
+        maxAttempts: 1,
+        payload: expect.objectContaining({ ai: expect.objectContaining({ billing: "coins" }) }),
+      }),
     });
+  });
+
+  it("asks which key to use for the model's provider and the kind of run", async () => {
+    const { ctx } = setup();
+    await startGeneration(ctx, user, generateInput.parse({ tool: "VIDEO", prompt: "a drone shot" }));
+    expect(routeForJob).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        userId: "u1",
+        slot: "video",
+        quota: "video",
+        operation: "studio.video",
+        provider: "gemini",
+        verified: true,
+      }),
+      { allowCoins: true },
+    );
+  });
+
+  it.each(["free", "user", "admin"] as const)(
+    "on a %s run, holds no coins and charges nothing",
+    async (billing) => {
+      route.billing = billing;
+      const { ctx, db, ledger } = setup();
+      const started = await startGeneration(
+        ctx,
+        user,
+        generateInput.parse({ tool: "IMAGE", prompt: "a red guitar" }),
+      );
+      expect(started).toEqual({ generationId: "g1", coins: 0, billing });
+      expect(db.generation.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ cost: 0 }) }),
+      );
+      expect(ledger).toEqual([]);
+      expect(db.job.create).toHaveBeenCalled();
+    },
+  );
+
+  it("gives a free use back when the run can't be queued", async () => {
+    route.billing = "free";
+    const { ctx, db } = setup();
+    db.job.create.mockRejectedValueOnce(new Error("queue down"));
+    await expect(
+      startGeneration(ctx, user, generateInput.parse({ tool: "TEXT", prompt: "write a bio" })),
+    ).rejects.toThrow("queue down");
+    expect(db.generation.delete).toHaveBeenCalledWith({ where: { id: "g1" } });
+    expect(refundJobRoute).toHaveBeenCalledTimes(1);
   });
 
   it("refuses an option the model doesn't have before holding anything", async () => {
@@ -153,7 +229,7 @@ describe("starting a run", () => {
   });
 
   it("won't start a run on a provider that isn't set up, and holds nothing", async () => {
-    vi.stubEnv("OPENAI_API_KEY", "");
+    routeForJob.mockRejectedValue(new AppError(ErrorCodes.CONFIG_MISSING));
     const { ctx, db } = setup();
     await expect(
       startGeneration(
@@ -165,7 +241,7 @@ describe("starting a run", () => {
           model: "gpt-image-2.6-flare",
         }),
       ),
-    ).rejects.toThrow("GPT Image 2.6 Flare isn't set up yet. Pick another model.");
+    ).rejects.toThrow("GPT Image 2.6 Flare isn't set up yet. Pick another model, or add your own key.");
     expect(db.generation.create).not.toHaveBeenCalled();
     expect(db.studioLedgerEntry.create).not.toHaveBeenCalled();
   });
@@ -244,6 +320,39 @@ describe("running one", () => {
       where: { id: "g1" },
       data: expect.objectContaining({ status: "FAILED" }),
     });
+    expect(ledger).toEqual([expect.objectContaining({ kind: "REFUND" })]);
+  });
+
+  it("on the worker's route: logs the run's provider cost, keeps the coins", async () => {
+    const { ctx } = setup();
+    const log = vi.fn().mockResolvedValue(undefined);
+    const call = { provider: "gemini", model: "m", apiKey: "k", source: "user", free: false, log };
+    const ai = { run: (work: (c: typeof call) => unknown) => work(call), refundFree: vi.fn() };
+    const input = generateInput.parse({ tool: "IMAGE", prompt: "a red guitar", count: 2 });
+    const done = await runGeneration(ctx, "g1", input, {
+      ai: ai as never,
+      providerOf: () => provider(),
+      upload,
+    });
+    expect(done).toMatchObject({ outcome: "DONE" });
+    // Nano Banana 2.1 at 1K: $0.0336 an image, two images.
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ images: 2 }),
+      expect.objectContaining({ costMicroUsd: 67_200 }),
+    );
+    expect(ai.refundFree).not.toHaveBeenCalled();
+  });
+
+  it("on the worker's route: a failed run gives back its free use and its coins", async () => {
+    const { ctx, ledger } = setup();
+    const ai = {
+      run: vi.fn().mockRejectedValue(new Error("boom")),
+      refundFree: vi.fn().mockResolvedValue(undefined),
+    };
+    const input = generateInput.parse({ tool: "TEXT", prompt: "write a bio" });
+    const done = await runGeneration(ctx, "g1", input, { ai: ai as never, upload });
+    expect(done).toMatchObject({ outcome: "FAILED" });
+    expect(ai.refundFree).toHaveBeenCalledTimes(1);
     expect(ledger).toEqual([expect.objectContaining({ kind: "REFUND" })]);
   });
 

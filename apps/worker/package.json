@@ -13,6 +13,7 @@
     "backfill:music": "tsx --env-file-if-exists=.env.local src/backfill-music.ts"
   },
   "dependencies": {
+    "@bandcoin/ai": "workspace:*",
     "@bandcoin/api": "workspace:*",
     "@bandcoin/db": "workspace:*",
     "@bandcoin/errors": "workspace:*",

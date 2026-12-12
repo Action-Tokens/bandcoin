@@ -78,8 +78,8 @@ export function musicPrices(pricing: StudioPricing) {
 const factorOf = (choices: readonly { id: string; factor: number }[] | undefined, id?: string) =>
   (id ? choices?.find((choice) => choice.id === id) : choices?.[0])?.factor ?? 1;
 
-/** What one run costs in coins: the model's API cost × what the options ask for, plus the fee. */
-export function runPrice(input: GenerateInput, pricing: StudioPricing) {
+/** What one run costs the provider, in USD: the model's API cost × what the options ask for. */
+export function providerCostUsd(input: GenerateInput, pricing: StudioPricing) {
   const model = checkOptions(input);
   const unit = pricing.apiCostUsd[model.id] ?? model.costUsd;
   let usd = unit;
@@ -90,8 +90,12 @@ export function runPrice(input: GenerateInput, pricing: StudioPricing) {
     usd = unit * option * input.count;
   }
   if (input.tool === "VIDEO") usd = unit * factorOf(model.resolutions, input.resolution);
-  return generationCoins(usd, pricing.feePercent);
+  return usd;
 }
+
+/** What one run costs in coins: the provider cost plus the fee. */
+export const runPrice = (input: GenerateInput, pricing: StudioPricing) =>
+  generationCoins(providerCostUsd(input, pricing), pricing.feePercent);
 
 /**
  * The catalog as the screens show it: each model's options, its price for one

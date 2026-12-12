@@ -32,10 +32,12 @@ import { vanityRouter } from "./routers/artist/vanity";
 import { domainRouter } from "./routers/artist/domain";
 import { portalStatusRouter } from "./routers/artist/portal";
 import { createRouter } from "./trpc";
+import { aiSettingsRouter } from "./routers/ai-settings";
 import { welcomeRouter } from "./routers/welcome";
 
 /** The artist portal's API (artist.bandcoin.io, including /admin). */
 export const portalRouter = createRouter({
+  aiSettings: aiSettingsRouter,
   welcome: welcomeRouter,
   notifications: notificationsRouter,
   hotspots: hotspotsRouter,

@@ -7,7 +7,7 @@ import type {
   ArEventCard,
   ArEventDetail,
 } from "@bandcoin/ar-core/ar/types";
-import { site } from "@bandcoin/ar-core/site";
+import { imageOrSite } from "@bandcoin/ar-core/image";
 import { type Db, Prisma } from "@bandcoin/db";
 import { AppError, ErrorCodes } from "@bandcoin/errors";
 
@@ -33,7 +33,7 @@ const authorSelect = { id: true, displayName: true, username: true, avatarUrl: t
 const artistOf = (a: { id: string; name: string; avatarUrl: string | null }): ArEventArtist => ({
   id: a.id,
   name: a.name,
-  imageUrl: a.avatarUrl ?? site.assets.mark,
+  imageUrl: imageOrSite(a.avatarUrl),
 });
 
 /** Artist-entered links, passed on only when they're plain web links. */
@@ -197,7 +197,7 @@ export const eventRouter = createRouter({
                 {
                   id: spot.id,
                   title: p.title,
-                  imageUrl: p.imageUrl ?? p.artist.avatarUrl ?? site.assets.mark,
+                  imageUrl: imageOrSite(p.imageUrl, p.artist.avatarUrl),
                 },
               ]
             : [];

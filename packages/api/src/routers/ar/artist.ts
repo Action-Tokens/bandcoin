@@ -4,7 +4,7 @@ import { setFollowing } from "../../services/feed/follow";
 import { syncViewerSubscription } from "../../services/feed/subscribe";
 
 import type { ArArtist } from "@bandcoin/ar-core/ar/types";
-import { site } from "@bandcoin/ar-core/site";
+import { imageOrSite } from "@bandcoin/ar-core/image";
 import type { Db, Prisma } from "@bandcoin/db";
 import { AppError, ErrorCodes } from "@bandcoin/errors";
 
@@ -40,7 +40,7 @@ function toArArtist(
     handle: row.slug,
     tagline: null,
     bio: row.bio ?? "",
-    avatarUrl: row.avatarUrl ?? site.assets.mark,
+    avatarUrl: imageOrSite(row.avatarUrl),
     coverUrl: row.coverUrl,
     verified: row.status === "APPROVED",
     followed: standing.following,

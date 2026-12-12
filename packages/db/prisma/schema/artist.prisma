@@ -64,6 +64,7 @@ model Artist {
   pinShapes          PinShape[]
   pinTemplates       PinTemplate[]
   pinBatchJobs       PinBatchJob[]
+  customMaps         CustomMap[]
   bounties           Bounty[]
   royaltyPayouts     RoyaltyPayout[]
   generations        Generation[]

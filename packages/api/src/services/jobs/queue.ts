@@ -26,6 +26,7 @@ export type JobType =
   | "studio.generate"
   | "pins.batch"
   | "agent.run"
+  | "map.style"
   | "facebook.import"
   | "studio.sweep"
   | "stories.sweep"
@@ -43,6 +44,7 @@ export const JOB_TYPES: readonly JobType[] = [
   "studio.generate",
   "pins.batch",
   "agent.run",
+  "map.style",
   "facebook.import",
   "studio.sweep",
   "stories.sweep",

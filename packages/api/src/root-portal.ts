@@ -13,6 +13,7 @@ import { embedsRouter } from "./routers/artist/embeds";
 import { engageRouter } from "./routers/artist/engage";
 import { giftsRouter } from "./routers/artist/gifts";
 import { hotspotsRouter } from "./routers/artist/hotspots";
+import { customMapRouter } from "./routers/artist/custom-map";
 import { layersRouter } from "./routers/artist/layers";
 import { shapesRouter } from "./routers/artist/shapes";
 import { templatesRouter } from "./routers/artist/templates";
@@ -41,6 +42,7 @@ export const portalRouter = createRouter({
   welcome: welcomeRouter,
   notifications: notificationsRouter,
   hotspots: hotspotsRouter,
+  customMap: customMapRouter,
   layers: layersRouter,
   shapes: shapesRouter,
   templates: templatesRouter,

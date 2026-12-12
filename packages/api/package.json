@@ -24,6 +24,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "catalog:",
     "@bandcoin/ai": "workspace:*",
+    "@bandcoin/map-style": "workspace:*",
     "@bandcoin/ar-core": "workspace:*",
     "@bandcoin/auth": "workspace:*",
     "@bandcoin/chain": "workspace:*",

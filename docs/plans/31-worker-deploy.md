@@ -9,22 +9,23 @@ got **its own server**.
 
 ## The server
 
-| | |
-|---|---|
-| Name / id | `bandcoin-worker` · `i-0945aeab1cc369a1d` |
-| Account / region | Wadzzo AWS account (827022199028) · us-west-2a (Oregon, same region as the Neon database) |
-| Size | t3.small (2 vCPU, 2 GiB) · Ubuntu 24.04 LTS · 30 GiB gp3 (grown from 20 on 2026-11-06) · 1 GB swap |
-| Address | Elastic IP **54.69.28.110** · SSH user `ubuntu` · key pair `bandcoin-worker` (public half of `bandcoin.pem`) |
-| HTTPS name | `bandcoin.54-69-28-110.sslip.io` (this worker, host port 8080). A free name that resolves to the IP; Caddy gets a Let's Encrypt certificate for it. The plain `54-69-28-110.sslip.io` is no longer served. |
-| Open ports | 22, 80, 443 (the worker's 8080 is bound to 127.0.0.1 only) |
-| Cost | about **$21.23 a month**: server $15.18 + public IPv4 $3.65 + 30 GB disk $2.40. About $6 while stopped. No free tier in this account. |
+Moved on 2026-12-14 from the Wadzzo AWS account (827022199028, `i-0945aeab1cc369a1d`,
+54.69.28.110) to the **Bandcoin AWS account (049694544637)**. The old server only forwards
+(ports 5432/6432 and its sslip.io HTTPS name) to the new one until every app uses the new name;
+then it is shut down.
 
-**Shared machine.** The same EC2 instance also runs a container of another project. That project's
-repo documents its own deploy, container, port and Caddy site; they share the instance's memory (2 GB),
-disk and Docker, so the disk and memory alerts below cover the whole machine.
+|                  |                                                                                                                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name / id        | `bandcoin-worker` · `i-02fc25319cb8cad0d` (termination protection on)                                                                                                                                                                  |
+| Account / region | Bandcoin AWS account (049694544637) · us-west-2 (Oregon)                                                                                                                                                                               |
+| Size             | t3.small (2 vCPU, 2 GiB) · Ubuntu 24.04 LTS · 30 GiB gp3 · 2 GB swap                                                                                                                                                                   |
+| Address          | Elastic IP **52.25.126.240** (`eipalloc-0a071b1a26191c771`) · SSH user `ubuntu` · key pair `bandcoin-worker` (public half of `~/.ssh/aws/bandcoin-io.pem`)                                                                             |
+| HTTPS name       | `worker.bandcoin.io` (Route 53 A record in this account). Caddy gets the Let's Encrypt certificate; `/usr/local/bin/bandcoin-pg-certs.sh` (root cron, daily) copies it to `/srv/pg/certs` for Postgres and PgBouncer and reloads them. |
+| Firewall         | security group `bandcoin-worker` (`sg-092c469292d12c1af`): 22, 80, 443, 5432 (Postgres), 6432 (PgBouncer). The worker's 8080 is bound to 127.0.0.1 only.                                                                               |
+| Database         | `bandcoin-postgres` (postgres:16-alpine, data in `/srv/pg/data`, env `~/bandcoin/pg.env`) and `bandcoin-pgbouncer` (host network, `/srv/pgb`). Database `fan`, user `bandcoin`, TLS required.                                          |
 
 What takes the 2 GB: Ubuntu ~250 MB, the worker 150–300 MB, ffmpeg while processing a song 200–500 MB
-(bursts), Caddy ~30 MB. Peak is about 1.5 GB; the swap file is the safety net.
+(bursts), Postgres ~100 MB, Caddy ~30 MB. The swap file is the safety net.
 
 ## How a push becomes a deploy
 
@@ -46,8 +47,7 @@ The workflow does nothing unless the repository variable `DEPLOY_WORKER` is `tru
 
 ## Done on the server (2026-11-06)
 
-Swap file, Docker, Caddy (`/etc/caddy/Caddyfile`: `bandcoin.54-69-28-110.sslip.io` → `127.0.0.1:8080`, certificate
-issued), password logins off,
+Swap file, Docker, Caddy (`/etc/caddy/Caddyfile`: now `worker.bandcoin.io` → `127.0.0.1:8080`), password logins off,
 the watchdog and its cron line, and `~/bandcoin/worker.env` (mode 600): the production database,
 mainnet Stellar and treasury values, Square production, S3, the Firebase web config the shared
 wallet package reads on load, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_MAP_API_KEY`,
@@ -70,5 +70,5 @@ contract-unlock transactions with `tx_insufficient_balance`: top it up.
 
 ## Checks after the first deploy
 
-`curl https://bandcoin.54-69-28-110.sslip.io/health` answers 200; a WebSocket opens at `/live`;
+`curl https://worker.bandcoin.io/health` answers 200; a WebSocket opens at `/live`;
 `docker kill bandcoin-worker` brings it back within seconds; a push that touches the worker deploys it.

@@ -4,6 +4,7 @@ import { Check, Coins, Copy, Download, RotateCcw, Trash2, TriangleAlert } from "
 import { useState } from "react";
 
 import { Dialog, DialogContent, DialogTitle } from "@bandcoin/ui/components/dialog";
+import { AiCostChip } from "@bandcoin/ui/patterns/ai-cost-chip";
 import { Markdown } from "@bandcoin/ui/patterns/markdown";
 import { cn } from "@bandcoin/ui/lib/cn";
 
@@ -56,9 +57,10 @@ export function Exchange({
           <span className="bg-surface-2 text-fg-muted rounded-full px-2 py-0.5 font-semibold">
             {modelName}
           </span>
-          <span className="flex items-center gap-1 tabular-nums">
+          <span className="flex items-center gap-1 tabular-nums" title="Coins charged">
             <Coins className="size-3" /> {run.cost}
           </span>
+          {run.status === "SUCCEEDED" && <RunCost generationId={run.id} />}
           <span>{timeAgo(run.createdAt)}</span>
           <span className="flex-1" />
           <Action
@@ -252,4 +254,13 @@ function CopyButton({ text }: { text: string }) {
       {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
     </button>
   );
+}
+
+/** The provider's cost of a finished run (tokens, model, dollars), beside its coins. */
+function RunCost({ generationId }: { generationId: string }) {
+  const q = api.aiSettings.callCost.useQuery(
+    { since: new Date(0), generationId },
+    { staleTime: Infinity, refetchOnWindowFocus: false },
+  );
+  return <AiCostChip cost={q.data} loading={q.isLoading} />;
 }

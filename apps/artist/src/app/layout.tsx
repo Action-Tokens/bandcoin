@@ -3,6 +3,7 @@ import "~/styles/globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
+import { HolidayEffects } from "@bandcoin/ui/components/holiday-effects";
 import { sharedThemeSeedScript } from "@bandcoin/ui/lib/shared-theme";
 
 import { Providers } from "./providers";
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <Providers>{children}</Providers>
+        <HolidayEffects />
       </body>
     </html>
   );

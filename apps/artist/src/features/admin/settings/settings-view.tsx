@@ -7,6 +7,7 @@ import {
   Loader2,
   MapPin,
   Percent,
+  Snowflake,
   Sparkles,
   UserPlus,
   type LucideIcon,
@@ -27,6 +28,7 @@ import { api, type RouterOutputs } from "~/trpc/react";
 
 import { messageOf } from "../murals/model";
 import { ContractFeeCard } from "./contract-fee-card";
+import { SeasonsCard } from "./seasons-card";
 import { SettingCard, UnitInput } from "./setting-card";
 import { StudioCard } from "./studio-card";
 
@@ -89,7 +91,7 @@ function errorsOf(form: Form) {
   return errors;
 }
 
-type TabId = "fees" | "prices" | "map" | "alerts" | "nft" | "studio";
+type TabId = "fees" | "prices" | "map" | "alerts" | "nft" | "studio" | "seasons";
 const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: "fees", label: "Fees", icon: Percent },
   { id: "prices", label: "Prices", icon: Link2 },
@@ -97,6 +99,7 @@ const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: "alerts", label: "Alerts", icon: BellRing },
   { id: "nft", label: "Contract NFT", icon: Gem },
   { id: "studio", label: "Studio", icon: Sparkles },
+  { id: "seasons", label: "Seasons", icon: Snowflake },
 ];
 /** Which tab each form field lives on (so a tab can show it has a mistake). */
 const TAB_OF: Partial<Record<keyof Form, TabId>> = {
@@ -357,7 +360,7 @@ function SavedForm({ saved, treasury }: { saved: Saved; treasury: string }) {
             changed.length ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
           )}
         >
-          <div className="bg-[#16170f] pointer-events-auto flex items-center gap-3 rounded-full py-2 pr-2 pl-5 text-[#f3f4ea] shadow-[0_20px_40px_-12px_rgb(0_0_0/0.5)]">
+          <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-[#16170f] py-2 pr-2 pl-5 text-[#f3f4ea] shadow-[0_20px_40px_-12px_rgb(0_0_0/0.5)]">
             <span className="text-sm font-semibold">
               {changed.length} unsaved {changed.length === 1 ? "change" : "changes"}
               {Object.keys(errors).length > 0 && (
@@ -393,6 +396,14 @@ function SavedForm({ saved, treasury }: { saved: Saved; treasury: string }) {
       </div>
       <div role="tabpanel" id="panel-studio" aria-labelledby="tab-studio" hidden={tab !== "studio"}>
         {tab === "studio" && <StudioCard />}
+      </div>
+      <div
+        role="tabpanel"
+        id="panel-seasons"
+        aria-labelledby="tab-seasons"
+        hidden={tab !== "seasons"}
+      >
+        {tab === "seasons" && <SeasonsCard />}
       </div>
     </div>
   );

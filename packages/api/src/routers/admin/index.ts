@@ -39,6 +39,7 @@ import { listJobs, retryAdminJob } from "../../services/admin/jobs";
 import { changeContractFee, readContractFee } from "../../services/admin/contract-fee";
 import { getPerson } from "../../services/admin/person";
 import { getSettings, updateSettings } from "../../services/admin/settings";
+import { readSeasonalThemes, updateSeasonalThemes } from "../../services/seasonal-themes";
 import {
   getStudioSettings,
   saveStudioPackage,
@@ -76,6 +77,10 @@ const hideInput = z.discriminatedUnion("hidden", [
   z.object({ hidden: z.literal(false) }),
 ]);
 const nullableName = z.string().max(120).nullable();
+const seasonDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date");
+const seasonalTheme = z
+  .object({ enabled: z.boolean(), startsOn: seasonDay, endsOn: seasonDay })
+  .refine((theme) => theme.startsOn <= theme.endsOn, "The last day comes before the first");
 const stellarAccount = z
   .string()
   .trim()
@@ -344,6 +349,11 @@ export const adminRouter = createRouter({
         }),
       )
       .mutation(({ ctx, input }) => updateSettings(ctx, input)),
+    /** Christmas and New Year decorations: a switch and dates each (services/seasonal-themes). */
+    seasonalThemes: adminProcedure.query(({ ctx }) => readSeasonalThemes(ctx.db)),
+    updateSeasonalThemes: adminProcedure
+      .input(z.object({ christmas: seasonalTheme, newYear: seasonalTheme }))
+      .mutation(({ ctx, input }) => updateSeasonalThemes(ctx, input)),
     studio: adminProcedure.query(({ ctx }) => getStudioSettings(ctx)),
     /** What Studio earns, from the coin ledger: per model, over the last `days` (all time when omitted). */
     studioEarnings: adminProcedure

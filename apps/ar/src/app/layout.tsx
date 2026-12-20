@@ -4,6 +4,7 @@ import "~/styles/globals.css";
 // After globals, so the arcade palette wins on equal specificity.
 import "~/styles/arcade.css";
 
+import { HolidayEffects } from "@bandcoin/ui/components/holiday-effects";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
@@ -67,6 +68,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="bg-ar-void">
         <TRPCReactProvider>{children}</TRPCReactProvider>
+        <HolidayEffects />
       </body>
     </html>
   );

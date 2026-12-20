@@ -3,6 +3,7 @@ import "~/styles/globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
+import { HolidayEffects } from "@bandcoin/ui/components/holiday-effects";
 import { sharedThemeSeedScript } from "@bandcoin/ui/lib/shared-theme";
 
 import { StudioShell } from "~/features/shell/studio-shell";
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Providers>
           <StudioShell>{children}</StudioShell>
         </Providers>
+        <HolidayEffects />
       </body>
     </html>
   );
